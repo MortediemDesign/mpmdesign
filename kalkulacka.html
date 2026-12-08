@@ -18,6 +18,11 @@
     .calc-card{background:var(--panel);border:1px solid rgba(255,255,255,0.15);border-radius:14px;padding:1.8rem;}
     .calc-grid{display:grid;grid-template-columns:1.2fr 1fr;gap:1.5rem;}
     @media(max-width:900px){.calc-grid{grid-template-columns:1fr;}}
+    /* Pole se smí zúžit pod svou výchozí šířku, jinak stránka na mobilu přetéká do strany. */
+    .calc-grid>*{min-width:0;}
+    .calc-grid input,.calc-grid select{width:100%;min-width:0;box-sizing:border-box;}
+    .calculator-content{min-width:0;}
+    @media(max-width:600px){.calc-card{padding:1.1rem;}}
     .out-card{background:rgba(0,0,0,0.25);border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:1.3rem;height:fit-content;position:sticky;top:90px;}
     .result-price{font-size:2rem;font-weight:800;color:var(--accent);margin:0.4rem 0;text-shadow:0 0 8px rgba(245,146,30,0.25);}
     .breakdown-bar{display:flex;height:14px;border-radius:5px;overflow:hidden;margin:1rem 0;border:1px solid rgba(255,255,255,0.1);}
@@ -129,6 +134,7 @@
           <button class="sidebar-btn active" id="btn-tisk" onclick="switchTab('tab-tisk')">3D Tisk</button>
           <button class="sidebar-btn" id="btn-folie" onclick="switchTab('tab-folie')">Stikery/Fólie</button>
           <button class="sidebar-btn" id="btn-laser" onclick="switchTab('tab-laser')">Laser / Gravír</button>
+          <button class="sidebar-btn" id="btn-dtf" onclick="switchTab('tab-dtf')">DTF potisk</button>
           <button class="sidebar-btn" id="btn-history" onclick="switchTab('tab-history')">Historie</button>
           <button class="sidebar-btn" id="btn-settings" onclick="switchTab('tab-settings')">Nastavení</button>
           <button class="sidebar-btn" onclick="logout()" style="margin-top:auto;color:#ff6b6b;">Odhlásit se</button>
@@ -268,6 +274,59 @@
             </div>
           </div>
 
+          <!-- DTF POTISK (fólie od dodavatele, lisování u nás) -->
+          <div id="tab-dtf" class="t-panel" style="display:none;">
+            <div class="calc-card">
+              <h2>Kalkulačka DTF potisku</h2>
+              <p style="margin:-0.4rem 0 1rem;opacity:0.75;font-size:0.9rem;">Náklady s fólií od <strong id="dtf-supplier-name">RolaDruku.pl</strong> a zisk při cenách z veřejného DTF konfigurátoru. Sazby dodavatele upravíte v Nastavení.</p>
+              <div class="calc-grid">
+                <div class="contact-form">
+                  <div class="form-group"><label>Název zakázky</label><input type="text" id="dtf-name" value="DTF potisk"></div>
+                  <div class="form-group"><label>Co potiskujeme</label><select id="dtf-item" onchange="calculateDtf()"><option value="obleceni">Tričko nebo mikina</option><option value="taska">Plátěná taška</option></select></div>
+                  <div class="form-group"><label>Počet kusů</label><input type="number" id="dtf-qty" value="10" min="1" oninput="calculateDtf()"></div>
+                  <div class="form-group">
+                    <label>Potisků na 1 kus podle velikosti</label>
+                    <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0.4rem;">
+                      <label style="font-size:0.8rem;">Logo<input type="number" id="dtf-n-logo" value="0" min="0" oninput="calculateDtf()"></label>
+                      <label style="font-size:0.8rem;">A5<input type="number" id="dtf-n-a5" value="0" min="0" oninput="calculateDtf()"></label>
+                      <label style="font-size:0.8rem;">A4<input type="number" id="dtf-n-a4" value="1" min="0" oninput="calculateDtf()"></label>
+                      <label style="font-size:0.8rem;">A3<input type="number" id="dtf-n-a3" value="0" min="0" oninput="calculateDtf()"></label>
+                    </div>
+                  </div>
+                  <div class="form-group"><label>Textil</label><select id="dtf-textile" onchange="calculateDtf()"></select></div>
+                  <div class="form-group"><label>Nákupní cena textilu (Kč/ks)</label><input type="number" id="dtf-textile-cost" value="0" min="0" oninput="calculateDtf()"></div>
+                  <div class="form-group"><label>Lisování (minuty na 1 potisk)</label><input type="number" id="dtf-press" value="2" min="0" step="0.5" oninput="calculateDtf()"></div>
+                  <div class="form-group"><label>Doprava fólie od dodavatele (Kč)</label><input type="number" id="dtf-supship" value="0" min="0" oninput="calculateDtf()" placeholder="cenu potvrdí dodavatel"></div>
+                  <div class="form-group"><label>Doprava k zákazníkovi</label><select id="dtf-shipping" onchange="toggleShipping('dtf')"></select><input type="number" id="dtf-ship-cust" value="0" style="display:none;margin-top:0.4rem;" oninput="calculateDtf()" placeholder="Kč"></div>
+                </div>
+                <div class="out-card">
+                  <h3>Cena podle ceníku na webu</h3>
+                  <div class="result-price" id="dtf-res-total">0 Kč</div>
+                  <div style="font-size:0.9rem;margin-bottom:0.8rem;opacity:0.8;">Kus: <strong id="dtf-res-per-piece">0 Kč</strong> | Fólie: <strong id="dtf-res-film">0 m</strong></div>
+                  <div class="breakdown-bar">
+                    <div id="dtf-bar-mat" class="bar-seg seg-mat"></div>
+                    <div id="dtf-bar-work" class="bar-seg seg-work"></div>
+                    <div id="dtf-bar-ship" class="bar-seg seg-ship"></div>
+                    <div id="dtf-bar-margin" class="bar-seg seg-margin"></div>
+                  </div>
+                  <div class="legend">
+                    <div class="leg-item"><span class="dot seg-mat"></span>Materiál: <span id="dtf-res-mat">0 Kč</span></div>
+                    <div class="leg-item"><span class="dot seg-work"></span>Lisování: <span id="dtf-res-work">0 Kč</span></div>
+                    <div class="leg-item"><span class="dot seg-ship"></span>Doprava: <span id="dtf-res-ship">0 Kč</span></div>
+                    <div class="leg-item"><span class="dot seg-margin"></span>Zisk: <span id="dtf-res-margin">0 Kč</span></div>
+                  </div>
+                  <div style="font-size:0.85rem;line-height:1.6;opacity:0.85;" id="dtf-res-detail"></div>
+                  <div id="dtf-res-warn" style="display:none;margin-top:0.5rem;color:#fca5a5;font-size:0.85rem;"></div>
+                  <button class="cta" onclick="saveToHistory('DTF potisk', 'dtf')" style="width:100%;margin-top:1rem;">Uložit do historie</button>
+                  <div style="display:flex;gap:0.4rem;margin-top:0.4rem;">
+                    <button class="btn-action" onclick="copySummaryText('dtf')" style="flex:1;">Zkopírovat text</button>
+                    <button class="btn-action" style="flex:1;background:var(--accent);color:#fff;" onclick="printPDF('dtf')">Generovat PDF</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <!-- HISTORIE -->
           <div id="tab-history" class="t-panel" style="display:none;">
             <div class="calc-card">
@@ -315,6 +374,15 @@
                 <div style="display:flex;gap:0.4rem;margin-top:0.4rem;"><input type="text" id="add-lasmat-name" placeholder="Polotovar" style="width:60%"><input type="number" id="add-lasmat-price" placeholder="Kč/ks" style="width:30%"><button class="btn-action" onclick="addLaserMat()">Přidat</button></div>
               </div>
               <div class="settings-section">
+                <h3>DTF fólie – dodavatel <span id="set-dtf-supplier">RolaDruku.pl</span></h3>
+                <div class="setting-row"><label>Cena fólie (PLN za běžný metr, bez DPH)</label><input type="number" step="0.1" id="set-dtf-price" onchange="updateDtfSetting('pricePerMeterPln', this.value)"></div>
+                <div class="setting-row"><label>Kurz (Kč za 1 PLN)</label><input type="number" step="0.01" id="set-dtf-rate" onchange="updateDtfSetting('czkPerPln', this.value)"></div>
+                <div class="setting-row"><label>DPH k nákupu (%) – ověřte s účetní</label><input type="number" id="set-dtf-vat" onchange="updateDtfSetting('purchaseVatPct', this.value)"></div>
+                <div class="setting-row"><label>Mezera mezi motivy na fólii (cm)</label><input type="number" step="0.1" id="set-dtf-gap" onchange="updateDtfSetting('gapCm', this.value)"></div>
+                <div class="setting-row"><label>Lisování (min na 1 potisk, výchozí)</label><input type="number" step="0.5" id="set-dtf-press" onchange="updateDtfSetting('pressMinsPerPrint', this.value)"></div>
+                <p style="font-size:0.8rem;opacity:0.7;margin:0.4rem 0 0;">Šířka role 58 cm, objednávka od 1 m po 0,1 m. Doprava od dodavatele se zadává u zakázky.</p>
+              </div>
+              <div class="settings-section">
                 <h3>Zásilkovna / Dopravné (Kč)</h3><div class="setting-list" id="set-list-shipping"></div>
                 <div style="display:flex;gap:0.4rem;margin-top:0.4rem;"><input type="text" id="add-ship-name" placeholder="Dopravce" style="width:60%"><input type="number" id="add-ship-price" placeholder="Cena" style="width:30%"><button class="btn-action" onclick="addShipOption()">Přidat</button></div>
               </div>
@@ -341,6 +409,8 @@
   </footer>
 
   <script src="assets/js/pricing.js"></script>
+  <script src="assets/js/dtf-cenik.js"></script>
+  <script src="assets/js/dtf-calc.js"></script>
   <script>
     function hash(s){let h=0;for(let i=0;i<s.length;i++){h=(h<<5)-h+s.charCodeAt(i);h|=0;}return h.toString(36);}
     const DEFAULT_PASS=hash('mpm2026');
@@ -369,6 +439,8 @@
 
     function loadData(){
       settings=JSON.parse(localStorage.getItem('mpm_calc_settings'))||JSON.parse(JSON.stringify(defaultSettings));
+      // Nastavení uložené před přidáním DTF nemá sazby dodavatele – doplníme výchozí.
+      settings.dtf=Object.assign({}, defaultSettings.dtf, settings.dtf||{});
       historyList=JSON.parse(localStorage.getItem('mpm_calc_history'))||[];
     }
 
@@ -418,6 +490,14 @@
       }
     }
 
+    function updateDtfSetting(key, val){
+      settings.dtf[key]=parseFloat(val);
+      if(key==='pressMinsPerPrint')document.getElementById('dtf-press').value=settings.dtf.pressMinsPerPrint;
+      saveData();
+      calculateAll();
+      showToast('Uloženo');
+    }
+
     function updateSetting(key, val){
       settings[key]=parseFloat(val);
       saveData();
@@ -444,6 +524,20 @@
       populateShip('3d-shipping');
       populateShip('fol-shipping');
       populateShip('las-shipping');
+      populateShip('dtf-shipping');
+
+      // DTF: textil podle veřejného ceníku (kvůli porovnání s cenou na webu)
+      const tex=document.getElementById('dtf-textile');
+      tex.innerHTML='<option value="customer">Vlastní textil zákazníka (+20 % k potisku)</option>';
+      MPM_DTF_CENIK.textiles.forEach(t=>tex.innerHTML+=`<option value="${t.id}">${t.label} (na webu ${t.price} Kč/ks)</option>`);
+      document.getElementById('dtf-press').value=settings.dtf.pressMinsPerPrint;
+      document.getElementById('dtf-supplier-name').innerText=settings.dtf.supplier;
+      document.getElementById('set-dtf-supplier').innerText=settings.dtf.supplier;
+      document.getElementById('set-dtf-price').value=settings.dtf.pricePerMeterPln;
+      document.getElementById('set-dtf-rate').value=settings.dtf.czkPerPln;
+      document.getElementById('set-dtf-vat').value=settings.dtf.purchaseVatPct;
+      document.getElementById('set-dtf-gap').value=settings.dtf.gapCm;
+      document.getElementById('set-dtf-press').value=settings.dtf.pressMinsPerPrint;
 
       document.getElementById('set-work-rate').value=settings.workHourlyRate;
       document.getElementById('set-margin-default').value=settings.defaultMarkup;
@@ -486,6 +580,7 @@
       if(pre==='3d')calculate3d();
       if(pre==='fol')calculateFolie();
       if(pre==='las')calculateLaser();
+      if(pre==='dtf')calculateDtf();
     }
 
     function getShipPrice(pre){
@@ -546,7 +641,83 @@
     }
 
     // Calculations
-    function calculateAll(){calculate3d();calculateFolie();calculateLaser();}
+    function calculateAll(){calculate3d();calculateFolie();calculateLaser();calculateDtf();}
+
+    // DTF: potisky na kus rozdělíme na místa podle veřejného ceníku (větší napřed,
+    // logo může i na rukáv), ať jde spočítat cena, kterou by zákazník viděl na webu.
+    const DTF_SIZES=['logo','a5','a4','a3'];
+    function dtfPositionsFor(item, sizes){
+      const free=MPM_DTF_CENIK.items[item].positions.slice();
+      const out=[];
+      const sorted=sizes.slice().sort((a,b)=>DTF_SIZES.indexOf(b)-DTF_SIZES.indexOf(a));
+      for(const size of sorted){
+        const idx=free.findIndex(id=>{const pos=MPM_DTF_CENIK.positions[id];return !pos.sizes||pos.sizes.indexOf(size)!==-1;});
+        if(idx===-1)return null;
+        out.push({id:free[idx],size});
+        free.splice(idx,1);
+      }
+      return out;
+    }
+
+    function dtfPerPiece(){
+      const n={};
+      DTF_SIZES.forEach(k=>n[k]=Math.max(0,parseInt(document.getElementById('dtf-n-'+k).value)||0));
+      return n;
+    }
+
+    function dtfPrintsText(){
+      const n=dtfPerPiece();
+      return DTF_SIZES.filter(k=>n[k]>0).map(k=>`${n[k]}× ${k.toUpperCase()}`).join(', ')||'bez potisku';
+    }
+
+    function calculateDtf(){
+      const C=MPM_DTF_CENIK, D=MPMDtf;
+      const item=document.getElementById('dtf-item').value;
+      const qty=Math.max(0,parseInt(document.getElementById('dtf-qty').value)||0);
+      const n=dtfPerPiece();
+      const prints=DTF_SIZES.filter(k=>n[k]>0).map(k=>{const b=D.printBoxCm(k,item,C);return {wCm:b[0],hCm:b[1],count:n[k]*qty};});
+      const printCount=DTF_SIZES.reduce((s,k)=>s+n[k],0)*qty;
+      const textile=document.getElementById('dtf-textile').value;
+      const textileUnit=textile==='customer'?0:(parseFloat(document.getElementById('dtf-textile-cost').value)||0);
+      const ship=getShipPrice('dtf');
+      const r=MPMPricing.calcDtf({prints,printCount,count:qty||1,textileCost:textileUnit*qty,
+        supplierShipping:parseFloat(document.getElementById('dtf-supship').value)||0,
+        pressMinsPerPrint:document.getElementById('dtf-press').value,marginPct:0,shipping:ship},settings);
+
+      // Cena, kterou by zákazník viděl v konfigurátoru na webu
+      const sizes=[];DTF_SIZES.forEach(k=>{for(let i=0;i<n[k];i++)sizes.push(k);});
+      const positions=dtfPositionsFor(item,sizes);
+      let pub=null, warn='';
+      if(!qty||!sizes.length)warn='Zadejte počet kusů a alespoň jeden potisk.';
+      else if(!positions)warn='Tolik potisků se podle ceníku na jeden kus nevejde (oblečení: hruď, záda, 2 rukávy jen logo, jiné místo; taška: přední a zadní strana).';
+      else{
+        pub=D.calculatePrice({item,qty,positions,textile:textile==='customer'?{source:'customer'}:{source:'ours',id:textile},graphics:'none',express:false,shipping:ship},C);
+        if(!pub.valid){warn=pub.error;pub=null;}
+      }
+      if(r.film.tooWide)warn='Motiv je širší než role fólie (58 cm).';
+      if(!pub&&!warn)warn='Cenu podle ceníku nejde spočítat.';
+
+      const czk=v=>Math.round(v)+' Kč';
+      const f=r.film;
+      document.getElementById('dtf-res-film').innerText=`${f.meters.toFixed(2).replace('.',',')} m (účtováno ${String(f.billedMeters).replace('.',',')} m)`;
+      document.getElementById('dtf-res-mat').innerText=czk(r.material);
+      document.getElementById('dtf-res-work').innerText=czk(r.labor);
+      document.getElementById('dtf-res-ship').innerText=czk(ship);
+      const profit=pub?pub.goods-r.cost:0;
+      document.getElementById('dtf-res-total').innerText=pub?czk(pub.total):'–';
+      document.getElementById('dtf-res-per-piece').innerText=pub?czk(pub.perPiece):'–';
+      const m=document.getElementById('dtf-res-margin');
+      m.innerText=pub?czk(profit):'–';
+      m.style.color=pub&&profit<0?'#fca5a5':'';
+      document.getElementById('dtf-res-detail').innerHTML=
+        `Fólie od dodavatele: <strong>${czk(r.filmCost)}</strong> (${String(f.billedMeters).replace('.',',')} m × ${settings.dtf.pricePerMeterPln} PLN × ${String(settings.dtf.czkPerPln).replace('.',',')} Kč${settings.dtf.purchaseVatPct?` + ${settings.dtf.purchaseVatPct} % DPH`:''})<br>`+
+        `Náklady celkem: <strong>${czk(r.cost)}</strong>`+(pub?` · zisk ${Math.round(profit/(pub.goods||1)*100)} % z ceny bez dopravy`:'')+
+        (pub&&pub.minOrderTopUp?`<br>V ceně je dorovnání na minimální zakázku ${czk(pub.minOrderTopUp)}.`:'');
+      const w=document.getElementById('dtf-res-warn');
+      w.innerText=warn+(pub&&profit<0?' Při téhle zakázce jste ve ztrátě.':'');
+      w.style.display=w.innerText?'block':'none';
+      if(pub)updateBar('dtf', r.material, 0, r.labor, ship, Math.max(0,profit), Math.max(pub.total, r.cost+ship));
+    }
 
     function calculate3d(){
       const matPrice=parseFloat(document.getElementById('3d-material').value)||0;
@@ -645,6 +816,14 @@
             `Doprava: ${getShipName('fol')} (${getShipPrice('fol')} Kč)\n` +
             `Cena za kus: ${document.getElementById('fol-res-per-piece').innerText}\n` +
             `Finální cena celkem: ${document.getElementById('fol-res-total').innerText}`;
+      }else if(pre==='dtf'){
+        const it=document.getElementById('dtf-item');
+        txt=`Cenová nabídka - DTF potisk:\n` +
+            `Zakázka: ${document.getElementById('dtf-name').value}\n` +
+            `${it.options[it.selectedIndex].text}: ${document.getElementById('dtf-qty').value} ks | Potisk na kus: ${dtfPrintsText()}\n` +
+            `Doprava: ${getShipName('dtf')} (${getShipPrice('dtf')} Kč)\n` +
+            `Cena za kus: ${document.getElementById('dtf-res-per-piece').innerText}\n` +
+            `Finální cena celkem: ${document.getElementById('dtf-res-total').innerText}`;
       }else if(pre==='las'){
         txt=`Cenová nabídka - Gravírování/Laser:\n` +
             `Položka: ${document.getElementById('las-name').value}\n` +
@@ -656,6 +835,9 @@
       navigator.clipboard.writeText(txt).then(()=>showToast('Shrnutí zkopírováno!')).catch(e=>alert(e));
     }
 
+    // Prefix kalkulačky -> panel (kvůli uložení a načtení z historie)
+    const HISTORY_TABS={'3d':'tab-tisk','3D Tisk':'tab-tisk',fol:'tab-folie',folie:'tab-folie',Polepy:'tab-folie',las:'tab-laser',dtf:'tab-dtf'};
+
     // Save outputs + all inputs to reload later
     function saveToHistory(category, pre){
       const name=document.getElementById(`${pre}-name`).value||'Položka bez názvu';
@@ -664,7 +846,8 @@
       
       const inputVals={};
       // select all inputs of this panel
-      document.querySelectorAll(`#tab-${pre==='folie'?'folie':(pre==='3d'?'tisk':'laser')} input, #tab-${pre==='folie'?'folie':(pre==='3d'?'tisk':'laser')} select`).forEach(el=>{
+      const tab=HISTORY_TABS[pre]||'tab-laser';
+      document.querySelectorAll(`#${tab} input, #${tab} select`).forEach(el=>{
         if(el.id) inputVals[el.id] = el.value;
       });
 
@@ -713,7 +896,7 @@
       });
 
       // Switch view and compute
-      switchTab(item.pre==='3D Tisk'||item.pre==='3d'?'tab-tisk':(item.pre==='Polepy'||item.pre==='fol'?'tab-folie':'tab-laser'));
+      switchTab(HISTORY_TABS[item.pre]||'tab-laser');
       calculateAll();
       showToast(`Kalkulace "${item.name}" načtena!`);
     }
@@ -758,6 +941,17 @@
           <tr><td><strong>Celková plocha (vč. prořezu):</strong></td><td>${area} m²</td></tr>
           <tr><td><strong>Počet kusů v sérii:</strong></td><td>${count} ks</td></tr>
           <tr><td><strong>Jednotková cena:</strong></td><td>${document.getElementById('fol-res-per-piece').innerText} / ks</td></tr>
+        `;
+      }else if(pre==='dtf'){
+        const it = document.getElementById('dtf-item');
+        const tx = document.getElementById('dtf-textile');
+        detailsHtml = `
+          <tr><td><strong>Metoda výroby:</strong></td><td>DTF potisk (transfer zažehlený lisem)</td></tr>
+          <tr><td><strong>Potiskujeme:</strong></td><td>${it.options[it.selectedIndex].text}</td></tr>
+          <tr><td><strong>Počet kusů:</strong></td><td>${document.getElementById('dtf-qty').value} ks</td></tr>
+          <tr><td><strong>Potisk na 1 kus:</strong></td><td>${dtfPrintsText()}</td></tr>
+          <tr><td><strong>Textil:</strong></td><td>${tx.options[tx.selectedIndex].text.split('(')[0].trim()}</td></tr>
+          <tr><td><strong>Jednotková cena:</strong></td><td>${document.getElementById('dtf-res-per-piece').innerText} / ks</td></tr>
         `;
       }else if(pre==='las'){
         const mat = document.getElementById('las-material').options[document.getElementById('las-material').selectedIndex].text.split('(')[0].trim();
