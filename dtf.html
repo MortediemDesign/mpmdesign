@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>DTF potisk textilu – cena online | MPMDESIGN</title>
-  <meta name="description" content="Spočítejte si cenu DTF potisku triček a mikin: vyberte textil, místa a velikost potisku, nahrajte motiv a pošlete objednávku. Ostrov u Karlových Varů.">
+  <meta name="description" content="Spočítejte si cenu DTF potisku triček, mikin a plátěných tašek: vyberte textil, místa a velikost potisku, nahrajte motiv a pošlete objednávku. Ostrov u Karlových Varů.">
   <link rel="canonical" href="https://www.mpmdesign.cz/dtf.html">
   <link rel="icon" href="favicon.ico" sizes="any">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta property="og:type" content="website">
   <meta property="og:title" content="DTF potisk textilu – cena online | MPMDESIGN">
-  <meta property="og:description" content="Spočítejte si cenu DTF potisku triček a mikin: vyberte textil, místa a velikost potisku, nahrajte motiv a pošlete objednávku. Ostrov u Karlových Varů.">
+  <meta property="og:description" content="Spočítejte si cenu DTF potisku triček, mikin a plátěných tašek: vyberte textil, místa a velikost potisku, nahrajte motiv a pošlete objednávku. Ostrov u Karlových Varů.">
   <meta property="og:image" content="https://www.mpmdesign.cz/assets/images/og-image.png">
   <meta property="og:locale" content="cs_CZ">
   <meta property="og:url" content="https://www.mpmdesign.cz/dtf.html">
@@ -87,19 +87,25 @@
   <main class="container">
     <section class="cfg-intro">
       <h1>DTF potisk <span class="accent">textilu</span></h1>
-      <p>Spočítejte si cenu potisku triček a mikin. Vyberte textil, místa a velikost potisku,
+      <p>Spočítejte si cenu potisku triček, mikin a plátěných tašek. Vyberte textil, místa a velikost potisku,
         nahrajte motiv a poptávku rovnou odešlete. Cena se přepočítává při každé změně.</p>
     </section>
 
     <div class="cfg-wrap">
       <div class="cfg-viewer">
         <div class="cfg-stage" id="preview"></div>
-        <p class="hint">Orientační náhled na tričku velikosti M – plochy potisku jsou v měřítku.</p>
+        <p class="hint" id="preview-hint">Orientační náhled na tričku velikosti M – plochy potisku jsou v měřítku.</p>
       </div>
 
       <form class="cfg-panel" id="dtf-form" novalidate>
-        <h2>1. Textil</h2>
-        <div class="tabs" role="tablist">
+        <h2>1. Co potiskujeme</h2>
+        <div class="tabs" role="tablist" aria-label="Co potiskujeme">
+          <button type="button" class="tab active" data-item="obleceni">Tričko nebo mikina</button>
+          <button type="button" class="tab" data-item="taska">Plátěná taška</button>
+        </div>
+        <p class="note" id="item-note" hidden>Potiskujeme vaši vlastní plátěnou tašku, tašky zatím
+          neprodáváme. Potisknout jde přední i zadní strana, každá až do 35 × 35 cm.</p>
+        <div class="tabs" role="tablist" id="source-tabs" aria-label="Čí textil">
           <button type="button" class="tab active" data-source="ours">Textil od nás</button>
           <button type="button" class="tab" data-source="customer">Vlastní textil</button>
         </div>
@@ -123,7 +129,7 @@
         <h2>2. Potisk</h2>
         <div id="positions"></div>
         <button type="button" class="btn-ghost" id="add-position">+ Přidat další místo potisku</button>
-        <p class="note">Na rukáv se vejde jen logo do 10 × 10 cm.</p>
+        <p class="note" id="positions-note">Na rukáv se vejde jen logo do 10 × 10 cm.</p>
 
         <h2>3. Grafika</h2>
         <label for="graphics-select">Tisková data</label>

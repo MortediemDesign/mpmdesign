@@ -92,3 +92,29 @@ test("formát ceny 1 234 Kč", () => {
   assert.equal(formatCzk(1234), "1 234 Kč");
   assert.equal(formatCzk(99.6), "100 Kč");
 });
+
+test("plátěná taška zákazníka: přední + zadní strana, potisk +20 %", () => {
+  // pásmo 1+: A4 219 + logo 119 = 338 × 1,2 = 405,6 → 406 Kč/ks; 2 ks = 812
+  const r = calculatePrice({
+    item: "taska", qty: 2,
+    positions: [{ id: "taska_pred", size: "a4" }, { id: "taska_zad", size: "logo" }],
+    textile: vlastni
+  }, CENIK);
+  assert.equal(r.printPerPiece, 406);
+  assert.equal(r.textileTotal, 0);
+  assert.equal(r.total, 812);
+});
+
+test("taška: jen místa tašky, tašky od nás zatím nejsou, A3 se ořízne na plochu 35 × 35 cm", () => {
+  const { printBoxCm } = require("../assets/js/dtf-calc.js");
+  const base = { item: "taska", qty: 1, textile: vlastni };
+  assert.equal(calculatePrice({ ...base, positions: [{ id: "rukav_l", size: "logo" }] }, CENIK).valid, false);
+  assert.equal(calculatePrice({ ...base, positions: [{ id: "hrud", size: "a4" }] }, CENIK).valid, false);
+  const ours = calculatePrice({ ...base, positions: [{ id: "taska_pred", size: "a4" }], textile: tricko }, CENIK);
+  assert.equal(ours.valid, false);
+  assert.match(ours.error, /jen vaši vlastní/);
+  // tričko nesmí dostat místa tašky
+  assert.equal(calculatePrice({ qty: 1, positions: [{ id: "taska_pred", size: "a4" }], textile: tricko }, CENIK).valid, false);
+  assert.deepEqual(printBoxCm("a3", "taska", CENIK), [30, 35]);
+  assert.deepEqual(printBoxCm("a3", "obleceni", CENIK), [30, 42]);
+});
