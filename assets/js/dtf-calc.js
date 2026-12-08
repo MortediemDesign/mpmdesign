@@ -6,6 +6,7 @@
  *
  * order = {
  *   qty: 10,                                   // celkem kusů textilu
+ *   item: "obleceni" | "taska",                 // co se potiskuje (výchozí oblečení)
  *   positions: [{ id: "hrud", size: "a4" }],   // místa potisku
  *   textile: { source: "ours", id: "tshirt-basic" } | { source: "customer" },
  *   graphics: "none" | "edit" | "custom",
@@ -26,18 +27,26 @@
     var qty = order.qty;
     if (!(Number.isInteger(qty) && qty >= 1)) return "Zadejte počet kusů (alespoň 1).";
     if (qty > 10000) return "Pro více než 10 000 kusů nám prosím napište.";
+    var item = pricing.items[order.item || "obleceni"];
+    if (!item) return "Vyberte, co potiskujeme.";
     if (!order.positions || !order.positions.length) return "Vyberte alespoň jedno místo potisku.";
     for (var i = 0; i < order.positions.length; i++) {
       var p = order.positions[i];
       var pos = pricing.positions[p.id];
-      if (!pos) return "Neznámé místo potisku.";
+      if (!pos || item.positions.indexOf(p.id) === -1) return "Neznámé místo potisku.";
       if (!pricing.sizes[p.size]) return "Neznámá velikost potisku.";
       if (pos.sizes && pos.sizes.indexOf(p.size) === -1) {
         return pos.label + ": sem se vejde jen " + pricing.sizes[pos.sizes[0]].label.toLowerCase() + ".";
       }
     }
     var t = order.textile || {};
-    if (t.source === "ours" && !textileById(t.id, pricing)) return "Vyberte textil.";
+    if (t.source === "ours") {
+      var tx = textileById(t.id, pricing);
+      if (!tx || (tx.item || "obleceni") !== (order.item || "obleceni")) {
+        return textilesFor(order.item || "obleceni", pricing).length
+          ? "Vyberte textil." : item.label + " zatím potiskujeme jen vaši vlastní.";
+      }
+    }
     if (t.source !== "ours" && t.source !== "customer") return "Vyberte, čí textil potiskujeme.";
     if (!pricing.graphics[order.graphics || "none"]) return "Neznámá volba grafiky.";
     return null;
@@ -45,6 +54,17 @@
 
   function textileById(id, pricing) {
     return pricing.textiles.filter(function (x) { return x.id === id; })[0] || null;
+  }
+
+  function textilesFor(itemId, pricing) {
+    return pricing.textiles.filter(function (x) { return (x.item || "obleceni") === itemId; });
+  }
+
+  /* Rozměr potisku na daném výrobku: kategorie velikosti oříznutá na plochu výrobku. */
+  function printBoxCm(sizeKey, itemId, pricing) {
+    var box = pricing.sizes[sizeKey].maxCm;
+    var area = (pricing.items[itemId || "obleceni"] || {}).printAreaCm;
+    return area ? [Math.min(box[0], area[0]), Math.min(box[1], area[1])] : box.slice();
   }
 
   function calculatePrice(order, pricing) {
@@ -118,6 +138,8 @@
     calculatePrice: calculatePrice,
     nextTierHint: nextTierHint,
     tierFor: tierFor,
+    textilesFor: textilesFor,
+    printBoxCm: printBoxCm,
     formatCzk: formatCzk
   };
   if (typeof module === "object" && module.exports) module.exports = api;

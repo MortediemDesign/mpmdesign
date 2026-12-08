@@ -44,10 +44,21 @@
       zada: { label: "Záda" },
       rukav_l: { label: "Levý rukáv", sizes: ["logo"] },
       rukav_p: { label: "Pravý rukáv", sizes: ["logo"] },
-      vlastni: { label: "Jiné umístění" }
+      vlastni: { label: "Jiné umístění" },
+      taska_pred: { label: "Přední strana" },
+      taska_zad: { label: "Zadní strana" }
+    },
+
+    // Co se potiskuje. printAreaCm = největší plocha potisku na výrobku (motiv se do ní ořízne).
+    items: {
+      obleceni: { label: "Tričko nebo mikina", positions: ["hrud", "zada", "rukav_l", "rukav_p", "vlastni"] },
+      // Tašky zatím potiskujeme jen zákaznické (Miguel, 8. 12. 2026). Až bude dodavatel,
+      // stačí přidat do textiles položku s item: "taska" a cenou – nabídne se i „od nás“.
+      taska: { label: "Plátěná taška", positions: ["taska_pred", "taska_zad"], printAreaCm: [35, 35] }
     },
 
     // ZÁSTUPNÉ POLOŽKY – sortiment a ceny textilu doplní Miguel.
+    // item: k čemu textil patří (výchozí "obleceni").
     textiles: [
       { id: "tshirt-basic", label: "Tričko Basic", price: 119, sizes: ["S", "M", "L", "XL", "XXL"], colors: ["bílá", "černá", "šedá", "navy"] },
       { id: "hoodie", label: "Mikina s kapucí", price: 449, sizes: ["S", "M", "L", "XL", "XXL"], colors: ["černá", "šedá", "navy"] }

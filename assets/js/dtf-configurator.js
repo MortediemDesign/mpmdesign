@@ -18,6 +18,7 @@
   function $(id) { return document.getElementById(id); }
 
   var state = {
+    item: "obleceni",
     source: "ours",
     positions: [{ id: "hrud", size: "a4" }],
     files: [], // { file, ext, px: {w, h} | null, url }
@@ -42,15 +43,22 @@
     return CENIK.textiles.filter(function (t) { return t.id === $("textile-select").value; })[0];
   }
 
+  function itemTextiles() {
+    return D.textilesFor(state.item, CENIK);
+  }
+
   function fillTextiles() {
-    CENIK.textiles.forEach(function (t) {
-      $("textile-select").appendChild(option(t.id, t.label + " – " + czk(t.price)));
+    var sel = $("textile-select");
+    sel.innerHTML = "";
+    itemTextiles().forEach(function (t) {
+      sel.appendChild(option(t.id, t.label + " – " + czk(t.price)));
     });
     fillTextileDetail();
   }
 
   function fillTextileDetail() {
     var t = currentTextile();
+    if (!t) return;
     var colorSel = $("color-select");
     var keepColor = colorSel.value;
     colorSel.innerHTML = "";
@@ -100,6 +108,17 @@
     return CENIK.positions[posId].sizes || Object.keys(CENIK.sizes);
   }
 
+  function itemPositions() {
+    return CENIK.items[state.item].positions;
+  }
+
+  // Popisek velikosti; na tašce se A3 ořízne na plochu 35 × 35 cm, tak to řekneme.
+  function sizeLabel(key) {
+    var full = CENIK.sizes[key].maxCm, box = D.printBoxCm(key, state.item, CENIK);
+    var label = CENIK.sizes[key].label;
+    return box[0] < full[0] || box[1] < full[1] ? label + " – tady do " + box[0] + " × " + box[1] + " cm" : label;
+  }
+
   function renderPositions() {
     var box = $("positions");
     box.innerHTML = "";
@@ -110,7 +129,7 @@
 
       var posSel = document.createElement("select");
       posSel.setAttribute("aria-label", "Místo potisku " + (i + 1));
-      Object.keys(CENIK.positions).forEach(function (id) {
+      itemPositions().forEach(function (id) {
         if (id === p.id || used.indexOf(id) === -1) posSel.appendChild(option(id, CENIK.positions[id].label));
       });
       posSel.value = p.id;
@@ -123,7 +142,7 @@
 
       var sizeSel = document.createElement("select");
       sizeSel.setAttribute("aria-label", "Velikost potisku " + (i + 1));
-      sizesFor(p.id).forEach(function (s) { sizeSel.appendChild(option(s, CENIK.sizes[s].label)); });
+      sizesFor(p.id).forEach(function (s) { sizeSel.appendChild(option(s, sizeLabel(s))); });
       sizeSel.value = p.size;
       sizeSel.addEventListener("change", function () { p.size = sizeSel.value; update(); });
 
@@ -144,12 +163,12 @@
       }
       box.appendChild(row);
     });
-    $("add-position").disabled = state.positions.length >= Object.keys(CENIK.positions).length;
+    $("add-position").disabled = state.positions.length >= itemPositions().length;
   }
 
   $("add-position").addEventListener("click", function () {
     var used = state.positions.map(function (p) { return p.id; });
-    var free = Object.keys(CENIK.positions).filter(function (id) { return used.indexOf(id) === -1; })[0];
+    var free = itemPositions().filter(function (id) { return used.indexOf(id) === -1; })[0];
     if (!free) return;
     state.positions.push({ id: free, size: sizesFor(free).indexOf("a4") !== -1 ? "a4" : sizesFor(free)[0] });
     renderPositions();
@@ -192,6 +211,7 @@
 
   function buildOrder() {
     return {
+      item: state.item,
       qty: currentQty(),
       positions: state.positions.map(function (p) { return { id: p.id, size: p.size }; }),
       textile: state.source === "customer" ? { source: "customer" } : { source: "ours", id: $("textile-select").value },
@@ -257,7 +277,7 @@
   function largestSize() {
     var best = null;
     state.positions.forEach(function (p) {
-      var s = CENIK.sizes[p.size].maxCm;
+      var s = D.printBoxCm(p.size, state.item, CENIK);
       if (!best || s[0] * s[1] > best.cm[0] * best.cm[1]) best = { key: p.size, cm: s };
     });
     return best;
@@ -368,7 +388,42 @@
     rukav_p: { side: 0, cx: 5, cy: 17.5, rot: -55 }
   };
 
+  // Plátěná taška (orientačně 38 × 42 cm) zepředu a zezadu, plocha potisku v měřítku.
+  function renderBagPreview() {
+    var W = 38, H = 42, area = CENIK.items.taska.printAreaCm;
+    var img = state.files.filter(function (f) { return f.url; })[0];
+    var parts = [];
+    [0, 1].forEach(function (side) {
+      var x0 = side * 46;
+      parts.push('<g transform="translate(' + x0 + ',0)">');
+      parts.push('<path d="M9,0 C9,-13 29,-13 29,0" fill="none" stroke="#b9ab8c" stroke-width="2.2"/>');
+      parts.push('<rect x="0" y="0" width="' + W + '" height="' + H + '" rx="0.8" fill="#d8ccb1" stroke="#a89a7b" stroke-width="0.4"/>');
+      var ax = (W - area[0]) / 2, ay = 3.5;
+      parts.push('<rect x="' + ax + '" y="' + ay + '" width="' + area[0] + '" height="' + area[1] +
+        '" fill="none" stroke="rgba(0,0,0,0.25)" stroke-width="0.25" stroke-dasharray="0.8 0.6"/>');
+      parts.push('<text x="' + (W / 2) + '" y="' + (H + 5) + '" text-anchor="middle" font-size="3" fill="rgba(255,255,255,0.7)">' +
+        (side ? "Zadní strana" : "Přední strana") + "</text>");
+      state.positions.forEach(function (p, i) {
+        if ((p.id === "taska_zad" ? 1 : 0) !== side) return;
+        var box = D.printBoxCm(p.size, "taska", CENIK);
+        var x = ax + (area[0] - box[0]) / 2, y = ay + (area[1] - box[1]) / 2;
+        parts.push('<rect x="' + x + '" y="' + y + '" width="' + box[0] + '" height="' + box[1] +
+          '" fill="rgba(245,146,30,0.18)" stroke="#F5921E" stroke-width="0.4" stroke-dasharray="1.2 0.8"/>');
+        if (img && i === 0) {
+          parts.push('<image href="' + img.url + '" x="' + x + '" y="' + y + '" width="' + box[0] + '" height="' + box[1] +
+            '" preserveAspectRatio="xMidYMid meet"/>');
+        }
+        parts.push('<text x="' + (x + box[0] / 2) + '" y="' + (y + box[1] - 1.2) + '" text-anchor="middle" font-size="' +
+          (box[0] < 12 ? 2.2 : 3) + '" fill="#222">' + p.size.toUpperCase() + "</text>");
+      });
+      parts.push("</g>");
+    });
+    $("preview").innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -14 90 64" role="img" aria-label="Náhled potisku na plátěné tašce">' +
+      parts.join("") + "</svg>";
+  }
+
   function renderPreview() {
+    if (state.item === "taska") { renderBagPreview(); return; }
     var ns = "http://www.w3.org/2000/svg";
     var color = state.source === "customer" ? "#5b6475" : (SHIRT_COLORS[$("color-select").value] || "#8b9099");
     var dark = ["#1d1d1f", "#1f2d4d", "#5b6475"].indexOf(color) !== -1;
@@ -428,6 +483,9 @@
       "Potisk na vlastní textil +" + Math.round(CENIK.customerTextileSurcharge * 100) + " %.",
       "Express +" + Math.round(CENIK.expressSurcharge * 100) + " % na potisk a grafiku (ne na textil).",
       g.edit.label + ": " + czk(g.edit.price) + ". " + g.custom.label + ": " + g.custom.note + ".",
+      "Plátěné tašky: potisk přední i zadní strany, každá až do " + areaText() + "." +
+        (D.textilesFor("taska", CENIK).length ? "" : " Potiskujeme vaše vlastní tašky (+" +
+          Math.round(CENIK.customerTextileSurcharge * 100) + " %)."),
       "Nejsem plátce DPH, všechny ceny jsou konečné."
     ].forEach(function (t) {
       var li = document.createElement("li");
@@ -437,16 +495,62 @@
   }
 
   /* ---------- přepínání textilu ---------- */
+  function setSource(src) {
+    state.source = src;
+    document.querySelectorAll(".tab[data-source]").forEach(function (t) {
+      t.classList.toggle("active", t.dataset.source === src);
+    });
+    $("textile-ours").hidden = src !== "ours";
+    $("textile-customer").hidden = src !== "customer";
+  }
+
   document.querySelectorAll(".tab[data-source]").forEach(function (tab) {
     tab.addEventListener("click", function () {
-      state.source = tab.dataset.source;
-      document.querySelectorAll(".tab[data-source]").forEach(function (t) {
-        t.classList.toggle("active", t === tab);
-      });
-      $("textile-ours").hidden = state.source !== "ours";
-      $("textile-customer").hidden = state.source !== "customer";
+      state.preferredSource = tab.dataset.source;
+      setSource(tab.dataset.source);
       update();
     });
+  });
+
+  /* ---------- co potiskujeme: oblečení / plátěná taška ---------- */
+  function areaText() {
+    var a = CENIK.items.taska.printAreaCm;
+    return a[0] + " × " + a[1] + " cm";
+  }
+
+  function applyItem(itemId) {
+    state.item = itemId;
+    document.querySelectorAll(".tab[data-item]").forEach(function (t) {
+      t.classList.toggle("active", t.dataset.item === itemId);
+    });
+    // Výrobek, který od nás koupit nejde (zatím taška), se potiskuje jen zákazníkův.
+    var canBuy = itemTextiles().length > 0;
+    $("source-tabs").hidden = !canBuy;
+    fillTextiles();
+    setSource(canBuy ? (state.preferredSource || "ours") : "customer");
+
+    var allowed = itemPositions();
+    state.positions = state.positions.filter(function (p) { return allowed.indexOf(p.id) !== -1; });
+    if (!state.positions.length) state.positions = [{ id: allowed[0], size: "a4" }];
+
+    var bag = itemId === "taska";
+    $("item-note").hidden = !bag;
+    if (bag) {
+      $("item-note").textContent = (canBuy ? "" : "Potiskujeme vaši vlastní plátěnou tašku, tašky zatím neprodáváme. ") +
+        "Potisknout jde přední i zadní strana, každá až do " + areaText() + ".";
+    }
+    $("positions-note").textContent = bag
+      ? "Na každou stranu tašky se vejde motiv až " + areaText() + "."
+      : "Na rukáv se vejde jen logo do 10 × 10 cm.";
+    $("preview-hint").textContent = bag
+      ? "Orientační náhled tašky – plocha potisku " + areaText() + " je vyznačená v měřítku."
+      : "Orientační náhled na tričku velikosti M – plochy potisku jsou v měřítku.";
+    renderPositions();
+    update();
+  }
+
+  document.querySelectorAll(".tab[data-item]").forEach(function (tab) {
+    tab.addEventListener("click", function () { applyItem(tab.dataset.item); });
   });
 
   $("textile-select").addEventListener("change", function () { fillTextileDetail(); update(); });
@@ -463,16 +567,16 @@
 
   function summaryPairs(r) {
     var t = currentTextile();
-    var out = [];
+    var out = [["Co potiskujeme", CENIK.items[state.item].label]];
     if (state.source === "customer") {
-      out.push(["Textil", "vlastní textil zákazníka"]);
+      out.push(["Textil", state.item === "taska" ? "vlastní taška zákazníka" : "vlastní textil zákazníka"]);
     } else {
       out.push(["Textil", t.label + ", barva " + $("color-select").value]);
       out.push(["Velikosti", sizeCounts().map(function (s) { return s.size + ": " + s.n + " ks"; }).join(", ")]);
     }
     out.push(["Počet kusů", String(r.qty)]);
     out.push(["Potisk", state.positions.map(function (p) {
-      return CENIK.positions[p.id].label + " – " + CENIK.sizes[p.size].label;
+      return CENIK.positions[p.id].label + " – " + sizeLabel(p.size);
     }).join("; ")]);
     out.push(["Grafika", CENIK.graphics[$("graphics-select").value].label]);
     var dpi = state.files.filter(function (f) { return f.dpi; });
@@ -530,7 +634,7 @@
       ]);
       await window.MPMOrder.sendOrder({
         product: "dtf",
-        subjectHint: "DTF potisk " + r.qty + " ks",
+        subjectHint: "DTF potisk " + (state.item === "taska" ? "tašek " : "") + r.qty + " ks",
         customer: {
           name: name, email: email, phone: $("cust-phone").value.trim(), qty: r.qty,
           note: $("cust-note").value.trim(), address: address
