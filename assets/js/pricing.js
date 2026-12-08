@@ -48,6 +48,20 @@
       usableHeightCm: 27.7,
       gapCm: 0.2
     },
+    // DTF transfery na fólii od externího dodavatele, lisování u nás.
+    // Zdroj: nabídka RolaDruku.pl (e-mail 12/2026) a roladruku.pl/en: 18 PLN bez DPH
+    // za běžný metr, objednávka od 1 m po 0,1 m, max. šířka tisku 580 mm.
+    dtf: {
+      supplier: "RolaDruku.pl",
+      pricePerMeterPln: 18,
+      czkPerPln: 5.56, // orientační kurz z nabídky (18 PLN ≈ 100 Kč), upravte podle faktury
+      purchaseVatPct: 23, // ceny dodavatele jsou bez DPH; jako neplátce obvykle platíte i polské DPH – ověřte s účetní
+      rollWidthCm: 58,
+      minMeters: 1,
+      stepMeters: 0.1,
+      gapCm: 1, // mezera mezi motivy na fólii (ODHAD)
+      pressMinsPerPrint: 2 // lisování jednoho potisku vč. založení (ODHAD – upravte)
+    },
     shippingOptions: [
       { id: "osobni", name: "Osobní převzetí", price: 0 },
       { id: "zasilkovna_pob", name: "Zásilkovna (výdejní místo)", price: 85 },
@@ -114,6 +128,52 @@
     }, i.marginPct, i.shipping, count);
   }
 
+  /* DTF: kolik fólie zabere sada potisků. prints = [{ wCm, hCm, count }].
+     Každá velikost se skládá do řad přes šířku role (lepší ze dvou natočení),
+     různé velikosti za sebou – odhad mírně nahoru, zbytky řad se nesdílí. */
+  function dtfFilm(prints, cfg) {
+    var W = num(cfg.rollWidthCm), gap = num(cfg.gapCm);
+    var lengthCm = 0, parts = [], tooWide = false;
+    (prints || []).forEach(function (p) {
+      var count = Math.max(0, Math.floor(num(p.count)));
+      if (!count) return;
+      var best = null;
+      [[num(p.wCm), num(p.hCm)], [num(p.hCm), num(p.wCm)]].forEach(function (o) {
+        var across = Math.floor((W + gap) / (o[0] + gap));
+        if (across < 1) return;
+        var rows = Math.ceil(count / across);
+        var len = rows * (o[1] + gap);
+        if (!best || len < best.lengthCm) best = { wCm: o[0], hCm: o[1], count: count, across: across, rows: rows, lengthCm: len };
+      });
+      if (!best) { tooWide = true; return; }
+      lengthCm += best.lengthCm;
+      parts.push(best);
+    });
+    var meters = lengthCm / 100;
+    var step = num(cfg.stepMeters) || 0.1;
+    var billed = meters > 0 ? Math.max(num(cfg.minMeters), Math.ceil(meters / step - 1e-9) * step) : 0;
+    return { lengthCm: lengthCm, meters: meters, billedMeters: Math.round(billed * 100) / 100, parts: parts, tooWide: tooWide };
+  }
+
+  /* DTF zakázka: fólie od dodavatele + textil + doprava fólie + lisování.
+     i = { prints, printCount, textileCost, supplierShipping, pressMinsPerPrint, marginPct, shipping, count } */
+  function calcDtf(i, rates) {
+    var r = rates || DEFAULT_RATES;
+    var cfg = r.dtf || DEFAULT_RATES.dtf;
+    var film = dtfFilm(i.prints, cfg);
+    var filmCost = film.billedMeters * num(cfg.pricePerMeterPln) * num(cfg.czkPerPln) * (1 + num(cfg.purchaseVatPct) / 100);
+    var press = i.pressMinsPerPrint != null && i.pressMinsPerPrint !== "" ? num(i.pressMinsPerPrint) : num(cfg.pressMinsPerPrint);
+    var out = finish({
+      material: filmCost + num(i.textileCost) + num(i.supplierShipping),
+      machine: 0,
+      labor: (num(i.printCount) * press / 60) * num(r.workHourlyRate)
+    }, i.marginPct, i.shipping, num(i.count) || 1);
+    out.film = film;
+    out.filmCost = filmCost;
+    out.cost = out.material + out.labor; // náklady bez marže a bez dopravy k zákazníkovi
+    return out;
+  }
+
   function czk(v) {
     return Math.round(v) + " Kč";
   }
@@ -123,6 +183,8 @@
     calc3D: calc3D,
     calcFoil: calcFoil,
     calcLaser: calcLaser,
+    dtfFilm: dtfFilm,
+    calcDtf: calcDtf,
     czk: czk
   };
 
