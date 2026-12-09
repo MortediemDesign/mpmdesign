@@ -466,23 +466,24 @@
   }
 
   /* ---------- tabulka ceníku ---------- */
+  // Pásma v řádcích, velikosti ve sloupcích – i se sedmi pásmy se tabulka vejde na šířku telefonu.
   function renderPriceTable() {
-    var tiers = CENIK.tiers;
-    var head = "<tr><th>Velikost potisku</th>" + tiers.map(function (t, i) {
-      var next = tiers[i + 1];
-      return "<th>" + (next ? t.minQty + "–" + (next.minQty - 1) : t.minQty + "+") + " ks</th>";
+    var tiers = CENIK.tiers, keys = Object.keys(CENIK.sizes);
+    var head = "<tr><th>Počet kusů</th>" + keys.map(function (k) {
+      return "<th>" + (CENIK.sizes[k].short || CENIK.sizes[k].label) + "</th>";
     }).join("") + "</tr>";
-    var body = Object.keys(CENIK.sizes).map(function (k) {
-      return "<tr><td>" + CENIK.sizes[k].label + "</td>" +
-        tiers.map(function (t) { return "<td>" + czk(t.prices[k]) + "</td>"; }).join("") + "</tr>";
+    var body = tiers.map(function (t, i) {
+      var next = tiers[i + 1];
+      return "<tr><td>" + (next ? t.minQty + "–" + (next.minQty - 1) : t.minQty + "+") + " ks</td>" +
+        keys.map(function (k) { return "<td>" + czk(t.prices[k]) + "</td>"; }).join("") + "</tr>";
     }).join("");
     $("price-table").innerHTML = "<thead>" + head + "</thead><tbody>" + body + "</tbody>";
     var g = CENIK.graphics;
-    var ownPct = surchargePct("obleceni"), bagPct = surchargePct("taska");
     [
+      "Velikosti: " + keys.map(function (k) { return CENIK.sizes[k].label; }).join(" · ") + ".",
       "Minimální zakázka " + czk(CENIK.minOrder) + ", menší zakázku dorovnáme.",
-      "Potisk na vlastní textil +" + ownPct + " %" + (bagPct === ownPct ? "" : bagPct ? " (u tašek +" + bagPct + " %)" : " (u tašek bez příplatku)") +
-        ". U vlastního textilu potřebujeme jeden kus navíc na zkušební potisk.",
+      "Dlouhé logo (např. 20 × 5 cm) se do 10 × 10 cm nevejde, počítá se jako A5.",
+      surchargeNote(),
       "Express +" + Math.round(CENIK.expressSurcharge * 100) + " % na potisk a grafiku (ne na textil).",
       g.edit.label + ": " + czk(g.edit.price) + ". " + g.custom.label + ": " + g.custom.note + ".",
       CENIK.items.taska.label + ": potisk přední i zadní strany, každá až do " + areaText() + "." +
@@ -516,6 +517,15 @@
   /* ---------- co potiskujeme: oblečení / taška ---------- */
   function surchargePct(itemId) {
     return Math.round(D.customerSurcharge(itemId, CENIK) * 100);
+  }
+
+  function surchargeNote() {
+    var own = surchargePct("obleceni"), bag = surchargePct("taska");
+    var pct = function (v) { return v ? "+" + v + " %" : "bez příplatku"; };
+    return (own || bag
+      ? "Potisk na vlastní textil: oblečení " + pct(own) + ", tašky " + pct(bag) + "."
+      : "Potisk na vlastní textil stojí stejně jako na našem.") +
+      " U vlastního textilu potřebujeme jeden kus navíc na zkušební potisk.";
   }
 
   // Poznámka u vlastního textilu: příplatek podle výrobku a povinný zkušební kus.
