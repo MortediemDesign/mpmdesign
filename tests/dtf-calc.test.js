@@ -93,16 +93,26 @@ test("formát ceny 1 234 Kč", () => {
   assert.equal(formatCzk(99.6), "100 Kč");
 });
 
-test("plátěná taška zákazníka: přední + zadní strana, potisk +20 %", () => {
-  // pásmo 1+: A4 219 + logo 119 = 338 × 1,2 = 405,6 → 406 Kč/ks; 2 ks = 812
+test("taška zákazníka: přední + zadní strana, bez příplatku za vlastní textil", () => {
+  // pásmo 1+: A4 219 + logo 119 = 338 Kč/ks (tašky neprodáváme, +20 % se neúčtuje); 2 ks = 676
   const r = calculatePrice({
     item: "taska", qty: 2,
     positions: [{ id: "taska_pred", size: "a4" }, { id: "taska_zad", size: "logo" }],
     textile: vlastni
   }, CENIK);
-  assert.equal(r.printPerPiece, 406);
+  assert.equal(r.printPerPiece, 338);
   assert.equal(r.textileTotal, 0);
-  assert.equal(r.total, 812);
+  assert.equal(r.total, 676);
+});
+
+test("příplatek za vlastní textil: oblečení 20 %, taška 0, bez výrobku jako oblečení", () => {
+  const { customerSurcharge } = require("../assets/js/dtf-calc.js");
+  assert.equal(customerSurcharge("obleceni", CENIK), 0.2);
+  assert.equal(customerSurcharge("taska", CENIK), 0);
+  assert.equal(customerSurcharge(undefined, CENIK), 0.2);
+  // tričko zákazníka pořád +20 %: pásmo 50+ A5 75 × 1,2 = 90 Kč/ks
+  const r = calculatePrice({ qty: 50, positions: [{ id: "hrud", size: "a5" }], textile: vlastni }, CENIK);
+  assert.equal(r.printPerPiece, 90);
 });
 
 test("taška: jen místa tašky, tašky od nás zatím nejsou, A3 se ořízne na plochu 35 × 35 cm", () => {

@@ -29,7 +29,8 @@
     ],
 
     minOrder: 300,
-    customerTextileSurcharge: 0.2, // potisk na textil zákazníka +20 %
+    // Potisk na textil zákazníka +20 %. Výrobek ho může vypnout (items.*.customerTextileSurcharge).
+    customerTextileSurcharge: 0.2,
     expressSurcharge: 0.5, // express +50 % na potisk a grafiku, ne na textil
 
     graphics: {
@@ -54,7 +55,9 @@
       obleceni: { label: "Tričko nebo mikina", positions: ["hrud", "zada", "rukav_l", "rukav_p", "vlastni"] },
       // Tašky zatím potiskujeme jen zákaznické (Miguel, 8. 12. 2026). Až bude dodavatel,
       // stačí přidat do textiles položku s item: "taska" a cenou – nabídne se i „od nás“.
-      taska: { label: "Plátěná taška", positions: ["taska_pred", "taska_zad"], printAreaCm: [35, 35] }
+      // Tašky neprodáváme, takže +20 % za vlastní textil by platil vždy – u tašek ho neúčtujeme.
+      // Riziko u cizího textilu řeší zkušební kus v obchodních podmínkách.
+      taska: { label: "Taška (plátěná, filcová…)", positions: ["taska_pred", "taska_zad"], printAreaCm: [35, 35], customerTextileSurcharge: 0 }
     },
 
     // ZÁSTUPNÉ POLOŽKY – sortiment a ceny textilu doplní Miguel.
