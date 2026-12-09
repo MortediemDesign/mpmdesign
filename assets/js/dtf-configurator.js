@@ -388,7 +388,7 @@
     rukav_p: { side: 0, cx: 5, cy: 17.5, rot: -55 }
   };
 
-  // Plátěná taška (orientačně 38 × 42 cm) zepředu a zezadu, plocha potisku v měřítku.
+  // Taška (orientačně 38 × 42 cm) zepředu a zezadu, plocha potisku v měřítku.
   function renderBagPreview() {
     var W = 38, H = 42, area = CENIK.items.taska.printAreaCm;
     var img = state.files.filter(function (f) { return f.url; })[0];
@@ -418,7 +418,7 @@
       });
       parts.push("</g>");
     });
-    $("preview").innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -14 90 64" role="img" aria-label="Náhled potisku na plátěné tašce">' +
+    $("preview").innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -14 90 64" role="img" aria-label="Náhled potisku na tašce">' +
       parts.join("") + "</svg>";
   }
 
@@ -466,26 +466,28 @@
   }
 
   /* ---------- tabulka ceníku ---------- */
+  // Pásma v řádcích, velikosti ve sloupcích – i se sedmi pásmy se tabulka vejde na šířku telefonu.
   function renderPriceTable() {
-    var tiers = CENIK.tiers;
-    var head = "<tr><th>Velikost potisku</th>" + tiers.map(function (t, i) {
-      var next = tiers[i + 1];
-      return "<th>" + (next ? t.minQty + "–" + (next.minQty - 1) : t.minQty + "+") + " ks</th>";
+    var tiers = CENIK.tiers, keys = Object.keys(CENIK.sizes);
+    var head = "<tr><th>Počet kusů</th>" + keys.map(function (k) {
+      return "<th>" + (CENIK.sizes[k].short || CENIK.sizes[k].label) + "</th>";
     }).join("") + "</tr>";
-    var body = Object.keys(CENIK.sizes).map(function (k) {
-      return "<tr><td>" + CENIK.sizes[k].label + "</td>" +
-        tiers.map(function (t) { return "<td>" + czk(t.prices[k]) + "</td>"; }).join("") + "</tr>";
+    var body = tiers.map(function (t, i) {
+      var next = tiers[i + 1];
+      return "<tr><td>" + (next ? t.minQty + "–" + (next.minQty - 1) : t.minQty + "+") + " ks</td>" +
+        keys.map(function (k) { return "<td>" + czk(t.prices[k]) + "</td>"; }).join("") + "</tr>";
     }).join("");
     $("price-table").innerHTML = "<thead>" + head + "</thead><tbody>" + body + "</tbody>";
     var g = CENIK.graphics;
     [
+      "Velikosti: " + keys.map(function (k) { return CENIK.sizes[k].label; }).join(" · ") + ".",
       "Minimální zakázka " + czk(CENIK.minOrder) + ", menší zakázku dorovnáme.",
-      "Potisk na vlastní textil +" + Math.round(CENIK.customerTextileSurcharge * 100) + " %.",
+      "Dlouhé logo (např. 20 × 5 cm) se do 10 × 10 cm nevejde, počítá se jako A5.",
+      surchargeNote(),
       "Express +" + Math.round(CENIK.expressSurcharge * 100) + " % na potisk a grafiku (ne na textil).",
       g.edit.label + ": " + czk(g.edit.price) + ". " + g.custom.label + ": " + g.custom.note + ".",
-      "Plátěné tašky: potisk přední i zadní strany, každá až do " + areaText() + "." +
-        (D.textilesFor("taska", CENIK).length ? "" : " Potiskujeme vaše vlastní tašky (+" +
-          Math.round(CENIK.customerTextileSurcharge * 100) + " %)."),
+      CENIK.items.taska.label + ": potisk přední i zadní strany, každá až do " + areaText() + "." +
+        (D.textilesFor("taska", CENIK).length ? "" : " Potiskujeme vaše vlastní tašky."),
       "Nejsem plátce DPH, všechny ceny jsou konečné."
     ].forEach(function (t) {
       var li = document.createElement("li");
@@ -512,7 +514,29 @@
     });
   });
 
-  /* ---------- co potiskujeme: oblečení / plátěná taška ---------- */
+  /* ---------- co potiskujeme: oblečení / taška ---------- */
+  function surchargePct(itemId) {
+    return Math.round(D.customerSurcharge(itemId, CENIK) * 100);
+  }
+
+  function surchargeNote() {
+    var own = surchargePct("obleceni"), bag = surchargePct("taska");
+    var pct = function (v) { return v ? "+" + v + " %" : "bez příplatku"; };
+    return (own || bag
+      ? "Potisk na vlastní textil: oblečení " + pct(own) + ", tašky " + pct(bag) + "."
+      : "Potisk na vlastní textil stojí stejně jako na našem.") +
+      " U vlastního textilu potřebujeme jeden kus navíc na zkušební potisk.";
+  }
+
+  // Poznámka u vlastního textilu: příplatek podle výrobku a povinný zkušební kus.
+  function customerNoteHtml() {
+    var bag = state.item === "taska", pct = surchargePct(state.item);
+    return (pct ? "Potisk na vlastní textil je o " + pct + " % dražší. " : "") +
+      "Dodejte o " + (bag ? "jednu tašku" : "jeden kus") + " navíc na zkušební potisk " +
+      '(<a href="obchodni-podminky.html#vlastni-textil">proč</a>). ' +
+      "Jak nám " + (bag ? "tašky" : "textil") + " předáte, domluvíme po odeslání poptávky.";
+  }
+
   function areaText() {
     var a = CENIK.items.taska.printAreaCm;
     return a[0] + " × " + a[1] + " cm";
@@ -536,9 +560,10 @@
     var bag = itemId === "taska";
     $("item-note").hidden = !bag;
     if (bag) {
-      $("item-note").textContent = (canBuy ? "" : "Potiskujeme vaši vlastní plátěnou tašku, tašky zatím neprodáváme. ") +
+      $("item-note").textContent = (canBuy ? "" : "Potiskujeme vaši vlastní tašku (plátěnou, filcovou…), tašky zatím neprodáváme. ") +
         "Potisknout jde přední i zadní strana, každá až do " + areaText() + ".";
     }
+    $("customer-note").innerHTML = customerNoteHtml();
     $("positions-note").textContent = bag
       ? "Na každou stranu tašky se vejde motiv až " + areaText() + "."
       : "Na rukáv se vejde jen logo do 10 × 10 cm.";
@@ -569,7 +594,8 @@
     var t = currentTextile();
     var out = [["Co potiskujeme", CENIK.items[state.item].label]];
     if (state.source === "customer") {
-      out.push(["Textil", state.item === "taska" ? "vlastní taška zákazníka" : "vlastní textil zákazníka"]);
+      out.push(["Textil", (state.item === "taska" ? "vlastní taška zákazníka" : "vlastní textil zákazníka") +
+        " + 1 kus navíc na zkušební potisk"]);
     } else {
       out.push(["Textil", t.label + ", barva " + $("color-select").value]);
       out.push(["Velikosti", sizeCounts().map(function (s) { return s.size + ": " + s.n + " ks"; }).join(", ")]);
@@ -659,6 +685,7 @@
 
   fillTextiles();
   fillStatic();
+  $("customer-note").innerHTML = customerNoteHtml();
   renderPositions();
   renderPriceTable();
   update();

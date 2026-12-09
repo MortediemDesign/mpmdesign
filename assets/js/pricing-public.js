@@ -1,12 +1,12 @@
 /*!
  * MPMDESIGN - VEŘEJNÝ ceník pro konfigurátory.
  *
- * !!! TENTO SOUBOR SE GENERUJE - needituj ho ručně !!!
- * Zdroj: assets/js/pricing.js + scripts/build-public-pricing.js
- * Přegenerování:  node scripts/build-public-pricing.js
+ * Ceny se počítají z nákladového modelu interní kalkulačky. Ta je
+ * schválně MIMO veřejný repozitář i web (náklady, hodinovka a marže
+ * nepatří ven). Při změně sazeb tento soubor přegenerujte tam, nebo
+ * prodejní ceny upravte přímo tady.
  *
- * Obsahuje pouze PRODEJNÍ ceny. Nákladové sazby, hodinovka ani marže
- * tu schválně nejsou - tento soubor si stáhne každý návštěvník webu.
+ * Obsahuje pouze PRODEJNÍ ceny - tento soubor si stáhne každý návštěvník webu.
  * Vygenerováno: 2026-09-05
  */
 (function (root) {

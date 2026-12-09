@@ -112,9 +112,20 @@ def check_home_nav() -> None:
 
     # Odkazy na zbytek webu nesmí z hlavní stránky úplně zmizet – čekáme je
     # v mobilním menu (mobile-nav-secondary) i v patičce.
-    for required in ('sluzby.html', 'portfolio.html', 'blog.html', 'o-nas.html', 'kalkulacka.html'):
+    for required in ('sluzby.html', 'portfolio.html', 'blog.html', 'o-nas.html'):
         if f'href="{required}"' not in text:
             raise SystemExit(f'index.html: chybí odkaz na {required} (mobile-nav / patička)')
+
+
+def check_no_internal_links() -> None:
+    # Interní kalkulačka s náklady a maržemi na veřejný web nepatří – žádná
+    # stránka na ni nesmí odkazovat a nikde se nesmí načítat nákladový model.
+    for page in sorted(Path('.').glob('*.html')) + sorted(Path('blog').glob('*.html')):
+        text = page.read_text(encoding='utf-8')
+        if re.search(r'href="/?kalkulacka\.html', text):
+            raise SystemExit(f'{page}: odkaz na interní kalkulačku')
+        if re.search(r'src="[^"]*assets/js/pricing\.js', text):
+            raise SystemExit(f'{page}: načítá nákladový model pricing.js')
 
 
 if __name__ == '__main__':
@@ -123,4 +134,5 @@ if __name__ == '__main__':
     check_nav_consistency()
     check_blog_articles()
     check_home_nav()
+    check_no_internal_links()
     print('Site checks passed.')

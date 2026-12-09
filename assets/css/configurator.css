@@ -124,8 +124,9 @@
 .cfg-pricelist { padding: 1rem 0 3rem; }
 .cfg-pricelist h2 { margin-bottom: .4rem; }
 .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-.cfg-pricelist table { width: 100%; min-width: 420px; border-collapse: collapse; font-size: .92rem; }
-.cfg-pricelist th, .cfg-pricelist td { padding: .6rem .7rem; border-bottom: 1px solid rgba(255,255,255,0.12); text-align: right; }
+.cfg-pricelist table { width: 100%; min-width: 300px; border-collapse: collapse; font-size: .92rem; }
+.cfg-pricelist th, .cfg-pricelist td { padding: .6rem .7rem; border-bottom: 1px solid rgba(255,255,255,0.12); text-align: right; white-space: nowrap; }
+@media (max-width: 480px) { .cfg-pricelist th, .cfg-pricelist td { padding: .5rem .35rem; } }
 .cfg-pricelist th:first-child, .cfg-pricelist td:first-child { text-align: left; }
 .cfg-pricelist th { color: var(--accent); font-weight: 700; }
 .cfg-pricelist ul { margin: .8rem 0 0; padding-left: 1.2rem; color: rgba(255,255,255,0.75); font-size: .9rem; }

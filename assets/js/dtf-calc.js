@@ -60,6 +60,13 @@
     return pricing.textiles.filter(function (x) { return (x.item || "obleceni") === itemId; });
   }
 
+  /* Příplatek za textil zákazníka (podíl, 0.2 = +20 %). Výrobek ho může mít vlastní. */
+  function customerSurcharge(itemId, pricing) {
+    var item = pricing.items[itemId || "obleceni"] || {};
+    return typeof item.customerTextileSurcharge === "number"
+      ? item.customerTextileSurcharge : pricing.customerTextileSurcharge;
+  }
+
   /* Rozměr potisku na daném výrobku: kategorie velikosti oříznutá na plochu výrobku. */
   function printBoxCm(sizeKey, itemId, pricing) {
     var box = pricing.sizes[sizeKey].maxCm;
@@ -75,9 +82,10 @@
     var tier = tierFor(qty, pricing);
     var ownTextile = order.textile.source === "customer";
 
-    // 3. potisk za kus = součet všech míst v pásmu; 4. textil zákazníka +20 %
+    // 3. potisk za kus = součet všech míst v pásmu; 4. textil zákazníka +20 % (u tašek ne)
     var printBase = order.positions.reduce(function (sum, p) { return sum + tier.prices[p.size]; }, 0);
-    var printPerPiece = Math.round(ownTextile ? printBase * (1 + pricing.customerTextileSurcharge) : printBase);
+    var surcharge = ownTextile ? customerSurcharge(order.item, pricing) : 0;
+    var printPerPiece = Math.round(printBase * (1 + surcharge));
     var printTotal = printPerPiece * qty;
 
     var textile = ownTextile ? null : textileById(order.textile.id, pricing);
@@ -139,6 +147,7 @@
     nextTierHint: nextTierHint,
     tierFor: tierFor,
     textilesFor: textilesFor,
+    customerSurcharge: customerSurcharge,
     printBoxCm: printBoxCm,
     formatCzk: formatCzk
   };
