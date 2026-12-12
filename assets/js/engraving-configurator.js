@@ -419,6 +419,8 @@
     if (i === 0) o.selected = true;
     $("ship-select").appendChild(o);
   });
+  // Zásilkovna na výdejní místo: místo adresy výběr na mapě (když je zadaný API klíč).
+  var pickup = window.MPMPickup ? window.MPMPickup.attach($("ship-select")) : null;
 
   /* Přepnutí produktu: rozměry, popisky a viditelnost polí. */
   function applyProduct(resetTexts) {
@@ -486,7 +488,7 @@
   }
 
   function syncAddress() {
-    var needs = $("ship-select").value !== "osobni";
+    var needs = $("ship-select").value !== "osobni" && !(pickup && pickup.active());
     $("address-wrap").style.display = needs ? "" : "none";
     return needs;
   }
@@ -668,6 +670,11 @@
       setStatus("Odkaz je moc dlouhý na QR kód, zkuste prosím kratší.", "err"); return;
     }
 
+    var pickupPoint = pickup && pickup.active() ? pickup.point() : null;
+    if (pickup && pickup.active() && !pickupPoint) {
+      setStatus("Vyberte prosím výdejní místo Zásilkovny.", "err"); return;
+    }
+
     var address = null;
     if (syncAddress()) {
       var street = $("addr-street").value.trim();
@@ -722,7 +729,7 @@
         subjectHint: p.name + " " + safe,
         customer: {
           name: name, email: email, qty: count,
-          note: $("cust-note").value, address: address
+          note: $("cust-note").value, address: address, pickupPoint: pickupPoint
         },
         design: design,
         pricing: pricing,

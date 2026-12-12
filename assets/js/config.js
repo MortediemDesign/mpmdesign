@@ -17,10 +17,16 @@
  *
  * Dokud není vyplněný ani jeden režim, konfigurátory objednávku neodešlou
  * a zobrazí zákazníkovi kontaktní e-mail.
+ *
+ * packetaApiKey - API klíč z klientské sekce Zásilkovny (client.packeta.com).
+ *                 Zapne výběr výdejního místa na mapě (assets/js/pickup-point.js).
+ *                 Je to veřejný klíč pro widget, NE API heslo - heslo sem nikdy.
+ *                 Prázdný = u „Zásilkovna (výdejní místo)“ zákazník píše adresu.
  */
 window.MPM_CONFIG = {
   orderMode: "vercel",
   orderEndpoint: "https://mpmdesign.vercel.app/api/order",
   web3formsKey: "",
-  orderEmail: "mpmdesign@outlook.cz"
+  orderEmail: "mpmdesign@outlook.cz",
+  packetaApiKey: ""
 };
