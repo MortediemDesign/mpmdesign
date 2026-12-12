@@ -44,6 +44,8 @@
     if (i === 0) o.selected = true;
     $("ship-select").appendChild(o);
   });
+  // Zásilkovna na výdejní místo: místo adresy výběr na mapě (když je zadaný API klíč).
+  var pickup = window.MPMPickup ? window.MPMPickup.attach($("ship-select")) : null;
 
   // Instagram se reze z vinylu bez podkladu, u textu je to volba.
   function noBg() {
@@ -237,7 +239,7 @@
 
   /* ---------- adresa jen při doručení ---------- */
   function syncAddress() {
-    var needs = $("ship-select").value !== "osobni";
+    var needs = $("ship-select").value !== "osobni" && !(pickup && pickup.active());
     $("address-wrap").style.display = needs ? "" : "none";
     return needs;
   }
@@ -265,6 +267,11 @@
     if (!name || !email) { setStatus("Vyplňte prosím jméno a e-mail.", "err"); return; }
     if (state.mode === "image" && !state.imageDataUrl) {
       setStatus("Nahrajte prosím obrázek, nebo přepněte na jiný režim.", "err"); return;
+    }
+
+    var pickupPoint = pickup && pickup.active() ? pickup.point() : null;
+    if (pickup && pickup.active() && !pickupPoint) {
+      setStatus("Vyberte prosím výdejní místo Zásilkovny.", "err"); return;
     }
 
     var address = null;
@@ -328,7 +335,7 @@
         subjectHint: "samolepky " + safe,
         customer: {
           name: name, email: email, qty: count,
-          note: $("cust-note").value, address: address
+          note: $("cust-note").value, address: address, pickupPoint: pickupPoint
         },
         design: design,
         pricing: pricing,

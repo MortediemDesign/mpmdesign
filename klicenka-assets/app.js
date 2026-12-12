@@ -309,6 +309,15 @@ sendBtn.addEventListener("click", async () => {
     return;
   }
 
+  // Zasilkovna na vydejni misto: misto adresy misto vybrane na mape.
+  const pickup = window.MPM_PICKUP;
+  const pickupPoint = pickup && pickup.active() ? pickup.point() : null;
+  if (pickup && pickup.active() && !pickupPoint) {
+    statusEl.textContent = "Vyberte prosím výdejní místo Zásilkovny.";
+    statusEl.className = "err";
+    return;
+  }
+
   // Adresa je potreba jen kdyz se doopravdy dorucuje.
   let address = null;
   if (window.MPM_NEEDS_ADDRESS) {
@@ -332,7 +341,7 @@ sendBtn.addEventListener("click", async () => {
     const previewDataUrl = renderer.domElement.toDataURL("image/jpeg", 0.85);
 
     const payload = {
-      customer: { name, email, qty, note, address },
+      customer: { name, email, qty, note, address, pickupPoint },
       design: {
         text: state.text,
         font: state.font,
