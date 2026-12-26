@@ -15,8 +15,8 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="assets/css/styles.css">
-<script src="assets/js/nav.js" defer></script>
+<link rel="stylesheet" href="assets/css/styles.css?v=20261212">
+<script src="assets/js/nav.js?v=20261212" defer></script>
 <style>
   .cfg-wrap{display:flex;flex-wrap:wrap;gap:1.2rem;align-items:flex-start;padding-bottom:2rem;}
   .cfg-viewer{flex:1 1 460px;min-width:300px;}
@@ -266,9 +266,11 @@
     </div>
   </footer>
 
-<script src="assets/js/config.js"></script>
-<script src="assets/js/pricing-public.js"></script>
-<script src="assets/js/order-client.js"></script>
+<!-- ?v= u skriptů a stylů: po každé změně JS/CSS zvyšte, ať telefony nenačtou starou verzi z mezipaměti. -->
+<script src="assets/js/config.js?v=20261212"></script>
+<script src="assets/js/pickup-point.js?v=20261212"></script>
+<script src="assets/js/pricing-public.js?v=20261212"></script>
+<script src="assets/js/order-client.js?v=20261212"></script>
 <script>
   // Zivy vypocet ceny. Bezi nezavisle na 3D nahledu (app.js).
   (function () {
@@ -281,6 +283,9 @@
       if (i === 0) o.selected = true;
       shipSel.appendChild(o);
     });
+    // Zásilkovna na výdejní místo: místo adresy výběr na mapě (když je zadaný API klíč).
+    var pickup = window.MPMPickup ? window.MPMPickup.attach(shipSel) : null;
+    window.MPM_PICKUP = pickup;
 
     function recalc() {
       var r = P.keychain({
@@ -305,7 +310,7 @@
       document.getElementById(id).addEventListener('input', recalc);
     });
     function syncAddress() {
-      var needs = shipSel.value !== 'osobni';
+      var needs = shipSel.value !== 'osobni' && !(pickup && pickup.active());
       document.getElementById('address-wrap').style.display = needs ? '' : 'none';
       window.MPM_NEEDS_ADDRESS = needs;
       return needs;
@@ -324,6 +329,6 @@
   }
 }
 </script>
-<script type="module" src="./klicenka-assets/app.js"></script>
+<script type="module" src="./klicenka-assets/app.js?v=20261212"></script>
 </body>
 </html>

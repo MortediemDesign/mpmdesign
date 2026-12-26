@@ -59,8 +59,117 @@
     return lines.join("\n");
   }
 
+  /* ---------- ochrana proti robotům (Cloudflare Turnstile) ----------
+   * Server na GET řekne, jestli je ověření zapnuté (turnstileSiteKey). Když ano,
+   * před odesláním proběhne neviditelná kontrola; okno se ukáže, jen když
+   * Cloudflare chce, aby zákazník něco odklikl. Bez klíčů se nic nenačítá. */
+  var TURNSTILE_URL = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+  var guardPromise = null;
+  var turnstileLoad = null;
+
+  function vercelEndpoint() {
+    var c = cfg();
+    var mode = c.orderMode || (c.orderEndpoint ? "vercel" : "");
+    return mode === "vercel" ? c.orderEndpoint || "" : "";
+  }
+
+  function loadTurnstile() {
+    if (root.turnstile) return Promise.resolve(root.turnstile);
+    if (!turnstileLoad) {
+      turnstileLoad = new Promise(function (resolve, reject) {
+        var s = document.createElement("script");
+        s.src = TURNSTILE_URL;
+        s.async = true;
+        s.onload = function () {
+          if (root.turnstile) resolve(root.turnstile);
+          else reject(new Error("ověření proti robotům se nenačetlo"));
+        };
+        s.onerror = function () { reject(new Error("ověření proti robotům se nenačetlo")); };
+        document.head.appendChild(s);
+      }).catch(function (err) {
+        turnstileLoad = null;
+        throw err;
+      });
+    }
+    return turnstileLoad;
+  }
+
+  // Nastavení se načte jednou; neúspěch se nepamatuje, příště se zkusí znovu.
+  function protection(endpoint) {
+    if (!guardPromise) {
+      guardPromise = fetch(endpoint, { method: "GET", cache: "no-store" })
+        .then(function (r) {
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          return r.json();
+        })
+        .then(function (j) {
+          if (j && j.turnstileSiteKey) loadTurnstile().catch(function () {});
+          return j || {};
+        })
+        .catch(function () {
+          guardPromise = null;
+          return {};
+        });
+    }
+    return guardPromise;
+  }
+
+  function turnstileToken(siteKey) {
+    return loadTurnstile().then(function (ts) {
+      return new Promise(function (resolve, reject) {
+        var overlay = document.createElement("div");
+        overlay.className = "turnstile-overlay";
+        overlay.innerHTML = '<div class="turnstile-box" role="dialog" aria-label="Ověření, že nejste robot">' +
+          "<p>Ještě krátké ověření, že objednávku posílá člověk.</p>" +
+          '<div class="turnstile-slot"></div></div>';
+        document.body.appendChild(overlay);
+        var slot = overlay.querySelector(".turnstile-slot");
+        var settled = false, widgetId = null, timer = null;
+
+        function finish(err, token) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          try { if (widgetId !== null) ts.remove(widgetId); } catch (e) { /* už je pryč */ }
+          overlay.remove();
+          if (err) reject(err); else resolve(token);
+        }
+        function fail() { finish(new Error("ověření, že nejste robot, se nepovedlo")); }
+
+        timer = setTimeout(fail, 90000);
+        try {
+          widgetId = ts.render(slot, {
+            sitekey: siteKey,
+            action: "objednavka",
+            language: "cs",
+            appearance: "interaction-only",
+            execution: "execute",
+            callback: function (token) { finish(null, token); },
+            "error-callback": function () { fail(); return true; },
+            "timeout-callback": fail,
+            "expired-callback": fail,
+            "unsupported-callback": fail,
+            "before-interactive-callback": function () { overlay.classList.add("is-visible"); },
+            "after-interactive-callback": function () { overlay.classList.remove("is-visible"); }
+          });
+          ts.execute(slot);
+        } catch (e) {
+          fail();
+        }
+      });
+    });
+  }
+
+  // Nastavení stačí načíst, až zákazník začne vyplňovat kontakt – ne při každém zobrazení stránky.
+  document.addEventListener("focusin", function warm(e) {
+    var id = e.target && e.target.id;
+    if (id !== "cust-name" && id !== "cust-email") return;
+    document.removeEventListener("focusin", warm);
+    if (vercelEndpoint()) protection(vercelEndpoint());
+  });
+
   /**
-   * order = { product, customer:{name,email,qty,note}, design, pricing,
+   * order = { product, customer:{name,email,qty,note,address,pickupPoint}, design, pricing,
    *           fileBase64, fileName, fileType, previewImageBase64 }
    * Vrací Promise. Při chybě vyhodí Error se srozumitelnou hláškou.
    */
@@ -99,6 +208,10 @@
 
     // režim "vercel" - vlastní endpoint, JSON
     if (!c.orderEndpoint) throw setupError("Objednávkový formulář se právě dokončuje.");
+    var guard = await protection(c.orderEndpoint);
+    if (guard.turnstileSiteKey) {
+      order = Object.assign({}, order, { turnstileToken: await turnstileToken(guard.turnstileSiteKey) });
+    }
     var body = JSON.stringify(order);
     if (new Blob([body]).size > MAX_BODY_BYTES) {
       throw setupError(
@@ -113,6 +226,8 @@
     });
     if (!r2.ok) {
       var j2 = await r2.json().catch(function () { return {}; });
+      // 400/403/429: server sám píše, co dělat - stejná objednávka znovu nepomůže.
+      if (j2.error && (r2.status === 400 || r2.status === 403 || r2.status === 429)) throw setupError(j2.error);
       throw new Error(j2.error || "server vrátil chybu " + r2.status);
     }
     return true;

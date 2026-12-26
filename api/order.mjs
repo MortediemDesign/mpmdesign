@@ -9,6 +9,14 @@
 //   ORDER_TO_EMAIL   = kam maji objednavky chodit
 //   ORDER_FROM_EMAIL = odesilaci adresa overena v Resend
 //   SEND_CUSTOMER_CONFIRMATION = "true" pro potvrzeni zakaznikovi (volitelne)
+//   TURNSTILE_SITE_KEY + TURNSTILE_SECRET_KEY = Cloudflare Turnstile (volitelne).
+//                      Overeni proti robotum se zapne, az kdyz jsou zadane OBA klice;
+//                      web si site key nacte sam (GET /api/order).
+//   PACKETA_API_KEY  = API klic Zasilkovny (volitelne) - server jim overi vybrane
+//                      vydejni misto. Stejny klic jako packetaApiKey v assets/js/config.js.
+//
+// Ochrana proti spamu bez dalsiho nastaveni: objednavky jen ze stranek webu
+// (hlavicka Origin) a limity na IP adresu a e-mail zakaznika.
 
 import { Resend } from "resend";
 
@@ -47,6 +55,147 @@ const MAX_FILES = 10;
 
 const str = (v, max) => String(v ?? "").trim().slice(0, max);
 
+/* ---------- ochrana proti spamu ---------- */
+
+// Objednavky smi posilat jen stranky webu. Prohlizec u fetch z jine domeny
+// hlavicku Origin posle vzdycky, takze bez ni jde o skript, ne o zakaznika.
+const ORIGINS = new Set(["https://www.mpmdesign.cz", "https://mpmdesign.cz", "https://mpmdesign.vercel.app"]);
+const PREVIEW_ORIGIN = /^https:\/\/mpmdesign-[a-z0-9-]+-mpmdesign\.vercel\.app$/; // nahledy z PR na Vercelu
+
+const allowedOrigin = (origin) => ORIGINS.has(origin) || PREVIEW_ORIGIN.test(origin);
+
+// Limity drzi jedna bezici instance funkce (pamet, ne databaze) - proti
+// zahlceni a vycerpani denniho limitu Resendu to staci, presne pocitadlo to neni.
+const LIMITS = [
+  { key: (c) => "ip10m:" + c.ip, max: 5, windowMs: 10 * 60 * 1000 },
+  { key: (c) => "ipday:" + c.ip, max: 20, windowMs: 24 * 60 * 60 * 1000 },
+  { key: (c) => (c.email ? "mail:" + c.email : null), max: 5, windowMs: 24 * 60 * 60 * 1000 },
+  { key: () => "all", max: 60, windowMs: 60 * 60 * 1000 },
+];
+const hits = new Map();
+
+function rateLimited(ctx, now = Date.now()) {
+  if (hits.size > 5000) {
+    for (const [k, list] of hits) if (!list.length || now - list[list.length - 1] > 24 * 60 * 60 * 1000) hits.delete(k);
+  }
+  const keys = LIMITS.map((l) => ({ l, k: l.key(ctx) })).filter((x) => x.k);
+  const full = keys.some(({ l, k }) => (hits.get(k) || []).filter((t) => now - t < l.windowMs).length >= l.max);
+  if (full) return true;
+  for (const { l, k } of keys) {
+    hits.set(k, (hits.get(k) || []).filter((t) => now - t < l.windowMs).concat(now));
+  }
+  return false;
+}
+
+const clientIp = (req) =>
+  String(req.headers["x-real-ip"] || String(req.headers["x-forwarded-for"] || "").split(",")[0] || "").trim() || "neznama";
+
+function turnstileKeys() {
+  const site = process.env.TURNSTILE_SITE_KEY || "";
+  const secret = process.env.TURNSTILE_SECRET_KEY || "";
+  return site && secret ? { site, secret } : null;
+}
+
+// Vypadek Cloudflaru objednavky neblokuje (radsi pustit spam nez ztratit zakazku),
+// neplatny token ano.
+async function turnstileOk(token, ip, secret) {
+  if (typeof token !== "string" || !token || token.length > 4096) return false;
+  try {
+    const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ secret, response: token, remoteip: ip }),
+      signal: AbortSignal.timeout(8000),
+    });
+    const j = await r.json();
+    if (j.success !== true) console.warn("Turnstile odmítl:", j["error-codes"]);
+    return j.success === true;
+  } catch (err) {
+    console.error("Turnstile nedostupný, objednávku pouštím:", err);
+    return true;
+  }
+}
+
+/* ---------- výdejní místo Zásilkovny ---------- */
+
+function cleanPoint(p) {
+  if (!p || typeof p !== "object") return null;
+  const point = {
+    id: str(p.id, 20),
+    carrierId: str(p.carrierId, 20),
+    carrierPickupPointId: str(p.carrierPickupPointId, 40),
+    name: str(p.name, 120),
+    place: str(p.place, 120),
+    street: str(p.street, 120),
+    city: str(p.city, 80),
+    zip: str(p.zip, 12),
+    group: str(p.group, 20),
+  };
+  const internal = /^\d{1,12}$/.test(point.id);
+  const external = /^\d{1,12}$/.test(point.carrierId) && /^[\w-]{1,40}$/.test(point.carrierPickupPointId);
+  return internal || external ? point : null;
+}
+
+const pointLabel = (p) =>
+  [p.place || p.name, p.street, [p.zip, p.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+
+const pointCode = (p) => (/^\d+$/.test(p.id) ? `ID ${p.id}` : `dopravce ${p.carrierId}, místo ${p.carrierPickupPointId}`);
+
+// Overeni u Zasilkovny (doporucuji jejich dokumentace): misto existuje a bere zasilky.
+// Kdyz klic neni nebo Zasilkovna neodpovi, objednavka projde s udaji z mapy.
+async function checkPoint(point) {
+  const apiKey = process.env.PACKETA_API_KEY || "";
+  if (!apiKey) return { point, verified: false };
+  const which = /^\d+$/.test(point.id)
+    ? { id: point.id }
+    : { carrierId: point.carrierId, carrierPickupPointId: point.carrierPickupPointId };
+  try {
+    const r = await fetch("https://widget.packeta.com/v6/pps/api/widget/v1/validate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Language": "cs" },
+      body: JSON.stringify({ apiKey, point: which, options: { country: "cz" } }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!r.ok) {
+      console.error("Zásilkovna validate HTTP", r.status);
+      return { point, verified: false };
+    }
+    const j = await r.json();
+    if (j.isValid === false) {
+      const why = (Array.isArray(j.errors) ? j.errors : []).map((e) => str(e && e.description, 200)).filter(Boolean).join(" ");
+      return { error: why || "Výdejní místo teď zásilky nepřijímá." };
+    }
+    const a = (j.point && j.point.address) || {};
+    return {
+      verified: true,
+      point: {
+        ...point,
+        place: str(j.point && j.point.name, 120) || point.place,
+        street: str(a.street, 120) || point.street,
+        city: str(a.city, 80) || point.city,
+        zip: str(a.zip, 12) || point.zip,
+      },
+    };
+  } catch (err) {
+    console.error("Zásilkovna validate nedostupná:", err);
+    return { point, verified: false };
+  }
+}
+
+// Spolecne pro obe vetve: vydejni misto z objednavky -> radky do e-mailu.
+async function pickupInfo(customer) {
+  if (!customer || !customer.pickupPoint) return { ownerRow: null, customerRow: null };
+  const point = cleanPoint(customer.pickupPoint);
+  if (!point) return { error: "Výdejní místo se nepodařilo načíst. Vyberte ho prosím znovu." };
+  const checked = await checkPoint(point);
+  if (checked.error) return { error: `Vybrané výdejní místo teď nejde použít: ${checked.error} Vyberte prosím jiné.` };
+  const label = pointLabel(checked.point);
+  return {
+    ownerRow: ["Výdejní místo", `${label} (${pointCode(checked.point)}${checked.verified ? "" : ", neověřeno u Zásilkovny"})`],
+    customerRow: ["Výdejní místo Zásilkovny", label],
+  };
+}
+
 function pairs(list, maxItems) {
   if (!Array.isArray(list)) return [];
   return list
@@ -59,7 +208,7 @@ function table(list) {
   return `<table style="border-collapse:collapse;">${rows(list)}</table>`;
 }
 
-async function handleInquiry(body, res) {
+async function handleInquiry(body, res, pickup) {
   const kind = INQUIRY_PRODUCTS[body.product];
   const c = body.customer || {};
   const name = str(c.name, 120);
@@ -90,6 +239,7 @@ async function handleInquiry(body, res) {
     ["E-mail", email],
     ["Telefon", str(c.phone, 40)],
     ["Adresa", c.address ? `${str(c.address.street, 120)}, ${str(c.address.zip, 12)} ${str(c.address.city, 80)}` : ""],
+    pickup.ownerRow || ["Výdejní místo", ""],
     ["Poznámka", str(c.note, 2000)],
   ];
   const fileRows = [
@@ -135,6 +285,7 @@ async function handleInquiry(body, res) {
         <p>Dobrý den ${esc(name)},</p>
         <p>děkuji za poptávku. ${esc(kind.promise)}</p>
         ${section("Vaše zadání", table(summary))}
+        ${pickup.customerRow ? table([pickup.customerRow]) : ""}
         ${priceHtml}
         ${files.length ? `<p style="color:#666;font-size:13px;">Přiložené soubory (${files.length}) jsem obdržel.</p>` : ""}
         <p>Miguel Pérez Morales, MPMDESIGN</p>`,
@@ -148,16 +299,51 @@ async function handleInquiry(body, res) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+  const origin = String(req.headers.origin || "");
+  const fromWeb = allowedOrigin(origin);
+  if (fromWeb) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+  }
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
 
-  if (req.method === "OPTIONS") return res.status(200).end();
+  if (req.method === "OPTIONS") return res.status(fromWeb ? 204 : 403).end();
+
+  // Web si tu zjisti, jestli je zapnute overeni proti robotum (site key je verejny).
+  if (req.method === "GET") {
+    res.setHeader("Cache-Control", "no-store");
+    const keys = turnstileKeys();
+    return res.status(200).json({ turnstileSiteKey: keys ? keys.site : null });
+  }
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
 
+  if (!fromWeb) {
+    return res.status(403).json({ error: "Objednávku jde odeslat jen z webu www.mpmdesign.cz." });
+  }
+
   try {
-    if (INQUIRY_PRODUCTS[req.body?.product]) {
-      return await handleInquiry(req.body, res);
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const ip = clientIp(req);
+    const email = str(body.customer?.email, 200).toLowerCase();
+    if (rateLimited({ ip, email })) {
+      return res.status(429).json({
+        error: "Příliš mnoho objednávek najednou. Zkuste to prosím za chvíli, nebo napište na mpmdesign@outlook.cz.",
+      });
+    }
+
+    const keys = turnstileKeys();
+    if (keys && !(await turnstileOk(body.turnstileToken, ip, keys.secret))) {
+      return res.status(403).json({
+        error: "Nepodařilo se ověřit, že objednávku posílá člověk. Načtěte prosím stránku znovu a zkuste to ještě jednou.",
+      });
+    }
+
+    const pickup = await pickupInfo(body.customer);
+    if (pickup.error) return res.status(400).json({ error: pickup.error });
+
+    if (INQUIRY_PRODUCTS[body.product]) {
+      return await handleInquiry(body, res, pickup);
     }
 
     const {
@@ -170,7 +356,7 @@ export default async function handler(req, res) {
       fileName,
       previewImageBase64,
       createdAt,
-    } = req.body || {};
+    } = body;
 
     if (!customer?.email || !customer?.name) {
       return res.status(400).json({ error: "Chybí jméno nebo e-mail zákazníka." });
@@ -190,7 +376,7 @@ export default async function handler(req, res) {
     const attachmentName = fileName || `${baseName}.stl`;
 
     const a = customer.address;
-    const addressLine = a ? `${a.street}, ${a.zip} ${a.city}` : "osobní převzetí";
+    const addressLine = pickup.ownerRow ? "" : a ? `${a.street}, ${a.zip} ${a.city}` : "osobní převzetí";
 
     const detail = isEngraving
       ? rows([
@@ -246,6 +432,7 @@ export default async function handler(req, res) {
         ["Počet kusů", customer.qty || 1],
         ["Doručení", pricing?.shippingName || "neuvedeno"],
         ["Adresa", addressLine],
+        pickup.ownerRow || ["Výdejní místo", ""],
         ["Poznámka", customer.note],
       ])}</table>
 

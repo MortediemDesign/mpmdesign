@@ -240,7 +240,7 @@
   }
 
   function update() {
-    $("address-wrap").hidden = $("ship-select").value === "osobni";
+    $("address-wrap").hidden = $("ship-select").value === "osobni" || !!(pickup && pickup.active());
     var order = buildOrder();
     var r = D.calculatePrice(order, CENIK);
     state.price = r;
@@ -638,8 +638,11 @@
     var email = $("cust-email").value.trim();
     if (!name) { setStatus("Vyplňte prosím jméno.", "err"); return; }
     if (!EMAIL_RE.test(email)) { setStatus("Vyplňte prosím platný e-mail, pošleme na něj potvrzení.", "err"); return; }
-    var address = null;
-    if ($("ship-select").value !== "osobni") {
+    var address = null, pickupPoint = null;
+    if (pickup && pickup.active()) {
+      pickupPoint = pickup.point();
+      if (!pickupPoint) { setStatus("Vyberte prosím výdejní místo Zásilkovny.", "err"); return; }
+    } else if ($("ship-select").value !== "osobni") {
       var street = $("addr-street").value.trim(), city = $("addr-city").value.trim(), zip = $("addr-zip").value.trim();
       if (!street || !city || !zip) { setStatus("Pro doručení vyplňte prosím ulici, město i PSČ.", "err"); return; }
       address = { street: street, city: city, zip: zip };
@@ -663,7 +666,7 @@
         subjectHint: "DTF potisk " + (state.item === "taska" ? "tašek " : "") + r.qty + " ks",
         customer: {
           name: name, email: email, phone: $("cust-phone").value.trim(), qty: r.qty,
-          note: $("cust-note").value.trim(), address: address
+          note: $("cust-note").value.trim(), address: address, pickupPoint: pickupPoint
         },
         summary: summaryPairs(r),
         priceLines: priceLines,
@@ -685,6 +688,8 @@
 
   fillTextiles();
   fillStatic();
+  // Zásilkovna na výdejní místo: místo adresy výběr na mapě (když je zadaný API klíč).
+  var pickup = window.MPMPickup ? window.MPMPickup.attach($("ship-select"), update) : null;
   $("customer-note").innerHTML = customerNoteHtml();
   renderPositions();
   renderPriceTable();
