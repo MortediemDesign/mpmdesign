@@ -303,3 +303,47 @@ test("podvržená barva nebo text jako objekt nevloží do e-mailu zákazníkovi
     assert.ok(!copy.html.includes("evil.example"), product);
   }
 });
+
+test("e-mail majiteli u poptávky: to hlavní v předmětu a nahoře, soubory a telefon", async () => {
+  const body = dtf({ name: "Jana\nTestová", phone: "+420 777 000 000", note: "Spěchá <b>to</b>" });
+  body.summary.push(["Požadovaný termín", "15. 01. 2027"], ["Express", "ano (+50 %)"], ["Doprava", "Osobní převzetí"]);
+  body.files = [{ name: "logo.png", base64: "QQ==" }];
+  body.fileLink = "https://example.com/a?b=\"onmouseover=x";
+  const res = await call(handler, { body });
+  assert.equal(res.statusCode, 200);
+  const [owner] = sent;
+  assert.equal(owner.subject, "Nová poptávka: DTF potisk textilu, 10 ks, 1 300 Kč – Jana Testová");
+  for (const re of [/15\. 01\. 2027/, /ano \(\+50 %\)/, /href="tel:\+420777000000"/, /href="mailto:jana\d+@example\.com\?/, /logo\.png/, /Tričko nebo mikina/]) {
+    assert.match(owner.html, re);
+  }
+  assert.ok(!owner.html.includes("<b>to</b>"));
+  assert.ok(!owner.html.includes('"onmouseover'));
+  assert.ok(owner.html.indexOf("15. 01. 2027") < owner.html.indexOf("Zadání"));
+  assert.equal(owner.attachments.length, 1);
+});
+
+test("e-mail majiteli z konfigurátoru: náhled v e-mailu, výrobní údaje i soubor", async () => {
+  const body = {
+    product: "klicenka",
+    customer: { name: "Petr", email: "petr-nahled@example.com", qty: 3 },
+    design: { ...CONFIGURATOR_ORDERS.klicenka.design, produkt: "x\ud83d" },
+    pricing: { total: 398 }, stlBase64: "c3Rs", previewImageBase64: "QQ==",
+  };
+  assert.equal((await call(handler, { body })).statusCode, 200);
+  assert.equal(sent[0].subject, "Nová objednávka: Klíčenka „AHOJ“, 3 ks, 398 Kč – Petr");
+  assert.match(sent[0].html, /src="cid:nahled"/);
+  assert.match(sent[0].html, /Tmavá \(#112233\)/);
+  assert.equal(sent[0].attachments[1].content_id, "nahled");
+  assert.equal(sent[0].attachments[0].filename, "AHOJ.stl");
+
+  sent.length = 0;
+  const nfc = {
+    product: "gravirovani",
+    customer: { name: "Eva", email: "eva-nfc@example.com" },
+    design: { produkt: "Stojánek \ud83d", text: "Kavárna", odkazQR: "https://g.page/x", pozor: "převést na křivky", vyroba: "plocha 10 cm²" },
+    fileBase64: "c3Rs", fileName: "a.svg",
+  };
+  assert.equal((await call(handler, { body: nfc })).statusCode, 200);
+  for (const re of [/převést na křivky/, /plocha 10 cm²/, /https:\/\/g\.page\/x/, /a\.svg/]) assert.match(sent[0].html, re);
+  assert.ok(!sent[0].html.includes("cid:nahled"));
+});
