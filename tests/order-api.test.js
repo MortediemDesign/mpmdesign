@@ -199,7 +199,6 @@ test("klíčenka s výdejním místem: místo adresy je v e-mailu výdejní mís
 test("odpovědi zákazníků jdou na ORDER_TO_EMAIL, i když odesílací adresa schránku nemá", async () => {
   process.env.ORDER_TO_EMAIL = "mpmdesign@outlook.cz";
   process.env.ORDER_FROM_EMAIL = "MPMDESIGN <objednavky@mpmdesign.cz>";
-  process.env.SEND_CUSTOMER_CONFIRMATION = "true";
   try {
     // poptávka: majiteli s odpovědí na zákazníka, kopie zákazníkovi s odpovědí na majitele
     await call(handler, { body: dtf({ email: "zakaznik@example.com" }) });
@@ -225,6 +224,82 @@ test("odpovědi zákazníků jdou na ORDER_TO_EMAIL, i když odesílací adresa 
   } finally {
     delete process.env.ORDER_TO_EMAIL;
     delete process.env.ORDER_FROM_EMAIL;
+  }
+});
+
+test("e-mail zákazníkovi: vzhled s logem, shrnutí a cena, vstup od zákazníka je escapovaný", async () => {
+  const body = dtf({ note: "<script>alert(1)</script>" });
+  const res = await call(handler, { body });
+  assert.equal(res.statusCode, 200);
+  const copy = sent.find((m) => m.to === body.customer.email);
+  assert.match(copy.html, /assets\/images\/email\/logo\.png/);
+  assert.match(copy.html, /Děkuji, poptávka dorazila/);
+  assert.match(copy.html, /1 300 Kč/);
+  assert.ok(!copy.html.includes("<script>"));
+  assert.ok(copy.html.includes("&lt;script&gt;"));
+  for (const img of ["logo.png", "roh.png"]) {
+    assert.ok(fs.existsSync(path.join(__dirname, "..", "assets", "images", "email", img)));
+  }
+});
+
+const CONFIGURATOR_ORDERS = {
+  klicenka: {
+    design: { text: "AHOJ", font: "helvetiker", baseColor: "#112233", baseColorName: "Tmavá", textColor: "#ffffff", textColorName: "Bílá", shape: "rounded", width_mm: 70, thickness_mm: 4, hasHole: true, holeDiameter_mm: 6 },
+    shows: [/AHOJ/, /background:#112233/, /Tmavá/],
+  },
+  samolepky: {
+    design: { mode: "text", text: "NÁPIS", textColor: "#ff0000", bgColor: "red;background:url(x)", shape: "Obdélník", width_cm: 10.5, height_cm: 5, vyroba: "2× arch A4", pozor: "převést na křivky" },
+    shows: [/NÁPIS/, /background:#ff0000/, /10,5 × 5 cm/],
+  },
+  gravirovani: {
+    design: { produkt: "Hodiny", text: "RODINA", rozmer: "průměr 300 mm", vyroba: "plocha 10 cm²", pozor: "převést na křivky" },
+    shows: [/Hodiny/, /RODINA/, /průměr 300 mm/],
+  },
+};
+
+for (const [product, { design, shows }] of Object.entries(CONFIGURATOR_ORDERS)) {
+  test(`${product}: zákazník dostane shrnutí ve stejném vzhledu, bez výrobních poznámek`, async () => {
+    const email = `${product}@example.com`;
+    const res = await call(handler, {
+      body: { product, customer: { name: "Petr", email, qty: 2 }, design, pricing: { total: 398, perPiece: 199, shipping: 0, shippingName: "Osobní převzetí" }, fileBase64: "c3Rs", fileName: "a.svg" },
+    });
+    assert.equal(res.statusCode, 200);
+    assert.equal(sent.length, 2);
+    const copy = sent.find((m) => m.to === email);
+    for (const re of [...shows, /assets\/images\/email\/logo\.png/, /398 Kč/]) assert.match(copy.html, re);
+    assert.ok(!copy.html.includes("křivky") && !copy.html.includes("arch A4") && !copy.html.includes("plocha 10"));
+    assert.ok(!copy.html.includes("background:red"));
+    assert.ok(!copy.attachments);
+  });
+}
+
+test("SEND_CUSTOMER_CONFIRMATION=false vypne shrnutí zákazníkovi u konfigurátorů", async () => {
+  process.env.SEND_CUSTOMER_CONFIRMATION = "false";
+  try {
+    const res = await call(handler, {
+      body: { product: "klicenka", customer: { name: "Petr", email: "vypnuto@example.com" }, design: { text: "A" }, stlBase64: "c3Rs" },
+    });
+    assert.equal(res.statusCode, 200);
+    assert.equal(sent.length, 1);
+  } finally {
     delete process.env.SEND_CUSTOMER_CONFIRMATION;
+  }
+});
+
+test("podvržená barva nebo text jako objekt nevloží do e-mailu zákazníkovi HTML", async () => {
+  const evil = { hex: '"><a href="https://evil.example">klikni</a>', name: "x" };
+  const designs = [
+    ["samolepky", { mode: "text", text: evil, textColor: evil, bgColor: evil, shape: evil }],
+    ["klicenka", { text: evil, font: evil, baseColor: evil, baseColorName: evil, textColor: "#ffffff", textColorName: evil }],
+    ["gravirovani", { text: evil, material: evil }],
+  ];
+  for (const [product, design] of designs) {
+    sent.length = 0;
+    const email = `podvrh-${product}@example.com`;
+    const res = await call(handler, { body: { product, customer: { name: "Petr", email, note: evil }, design, fileBase64: "c3Rs" } });
+    assert.equal(res.statusCode, 200);
+    const copy = sent.find((m) => m.to === email);
+    assert.ok(copy, product);
+    assert.ok(!copy.html.includes("evil.example"), product);
   }
 });

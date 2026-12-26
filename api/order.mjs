@@ -12,7 +12,8 @@
 //                      NEMUSI existovat: odpovedi zakazniku jdou pres Reply-To na
 //                      ORDER_TO_EMAIL. Z onboarding@resend.dev (testovaci) Resend pusti
 //                      e-mail jen na adresu uctu v Resendu, zakaznikum nic nedojde.
-//   SEND_CUSTOMER_CONFIRMATION = "true" pro potvrzeni zakaznikovi (volitelne)
+//   SEND_CUSTOMER_CONFIRMATION = "false" vypne shrnuti zakaznikovi u klicenek,
+//                       samolepek a gravirovani (jinak se posila vzdy)
 //   TURNSTILE_SITE_KEY + TURNSTILE_SECRET_KEY = Cloudflare Turnstile (volitelne).
 //                      Overeni proti robotum se zapne, az kdyz jsou zadane OBA klice;
 //                      web si site key nacte sam (GET /api/order).
@@ -212,6 +213,179 @@ function table(list) {
   return `<table style="border-collapse:collapse;">${rows(list)}</table>`;
 }
 
+/* ---------- vzhled e-mailu pro zakaznika ---------- */
+
+// E-maily kresli i Outlook, proto tabulky a styly primo v atributech. SVG v poste
+// nefunguje, obrazky jsou PNG ve dvojnasobne velikosti a nacitaji se z webu.
+const MAIL_IMG = "https://www.mpmdesign.cz/assets/images/email";
+const FONT = "'Space Grotesk','Segoe UI',Arial,Helvetica,sans-serif";
+
+// Barva z konfiguratoru: vzorek a nazev. Vzorek pozna jen podle tridy, ktera vznika
+// tady - objekt poslany v objednavce se do stylu nikdy nedostane, vypise se jako text.
+class Swatch {
+  constructor(hex, name) {
+    this.hex = hex;
+    this.name = name;
+  }
+}
+
+const mailColor = (hex, name) => {
+  const color = String(hex ?? "");
+  return /^#[0-9a-f]{6}$/i.test(color) ? new Swatch(color, name || color) : name || color;
+};
+
+const mailValue = (v) =>
+  v instanceof Swatch
+    ? `<span style="display:inline-block;width:16px;height:16px;border:1px solid #b9c3d4;background:${v.hex};vertical-align:-3px;">&nbsp;</span>&nbsp; ${esc(v.name)}`
+    : esc(v);
+
+function mailRows(list) {
+  return list
+    .filter(([, v]) => v !== undefined && v !== null && v !== "")
+    .map(([k, v]) =>
+      `<tr><td class="k" width="38%" valign="top" style="padding:10px 12px 10px 0;border-bottom:1px solid #e3e8f0;font-family:${FONT};font-size:14px;line-height:20px;color:#5a6780;">${esc(k)}</td>` +
+      `<td class="v" valign="top" style="padding:10px 0;border-bottom:1px solid #e3e8f0;font-family:${FONT};font-size:15px;line-height:20px;color:#14213a;word-break:break-word;">${mailValue(v)}</td></tr>`)
+    .join("");
+}
+
+function mailSection(title, inner) {
+  return `<tr><td class="pad" style="padding:28px 40px 0;">
+    <h2 style="margin:0 0 6px;font-family:${FONT};font-size:18px;line-height:24px;font-weight:700;color:#154387;">${esc(title)}</h2>
+    ${inner}</td></tr>`;
+}
+
+const mailTable = (html) =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">${html}</table>`;
+
+const mailNote = (text) =>
+  `<p style="margin:10px 0 0;font-family:${FONT};font-size:13px;line-height:19px;color:#5a6780;">${esc(text)}</p>`;
+
+// Radek "Celkem" je zvyrazneny, ostatni ceny jsou bezna tabulka.
+function mailPrice(list, note) {
+  const total = list.find(([k]) => k === "Celkem");
+  const totalHtml = total
+    ? `<tr><td valign="middle" style="padding:14px 0 14px 16px;background:#fff3e3;font-family:${FONT};font-size:16px;line-height:24px;font-weight:700;color:#14213a;">Celkem</td>` +
+      `<td align="right" valign="middle" style="padding:14px 16px 14px 0;background:#fff3e3;font-family:${FONT};font-size:22px;line-height:26px;font-weight:700;color:#14213a;">${esc(total[1])}</td></tr>`
+    : "";
+  const line = ([k, v]) =>
+    `<tr><td valign="top" style="padding:9px 12px 9px 0;font-family:${FONT};font-size:14px;line-height:20px;color:#5a6780;">${esc(k)}</td>` +
+    `<td align="right" valign="top" style="padding:9px 0;font-family:${FONT};font-size:15px;line-height:20px;color:#14213a;">${esc(v)}</td></tr>`;
+  const at = total ? list.indexOf(total) : list.length;
+  return mailTable(list.slice(0, at).map(line).join("") + totalHtml + list.slice(at + 1).map(line).join("")) +
+    (note ? mailNote(note) : "");
+}
+
+function customerEmail({ label, heading, intro, preheader, sections }) {
+  return `<!DOCTYPE html>
+<html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light">
+<title>${esc(heading)}</title>
+<style>@media (max-width:600px){.pad{padding-left:22px!important;padding-right:22px!important}.hero{padding:26px 0 26px 22px!important}.h1{font-size:25px!important;line-height:31px!important}.outer{padding:0!important}}</style>
+</head>
+<body style="margin:0;padding:0;background:#e9edf4;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(preheader)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#e9edf4;"><tr><td class="outer" align="center" style="padding:28px 12px;">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#ffffff;border-collapse:collapse;">
+  <tr><td class="pad" style="padding:24px 40px;">
+    <a href="https://www.mpmdesign.cz" style="text-decoration:none;color:#154387;font-family:${FONT};font-size:22px;font-weight:700;"><img src="${MAIL_IMG}/logo.png" width="154" height="56" alt="MPMDESIGN" style="display:block;border:0;width:154px;height:56px;"></a>
+  </td></tr>
+  <tr><td style="background:#154387;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td class="hero" valign="middle" style="padding:34px 0 34px 40px;">
+        <h1 class="h1" style="margin:0;font-family:${FONT};font-size:30px;line-height:37px;font-weight:700;color:#ffffff;">${esc(heading)}</h1>
+        <p style="margin:8px 0 0;font-family:${FONT};font-size:16px;line-height:23px;color:#d5e0f3;">${esc(label)}</p>
+      </td>
+      <td width="96" align="right" valign="bottom" style="width:96px;font-size:0;line-height:0;"><img src="${MAIL_IMG}/roh.png" width="84" height="84" alt="" style="display:block;border:0;width:84px;height:84px;"></td>
+    </tr></table>
+  </td></tr>
+  <tr><td class="pad" style="padding:30px 40px 0;font-family:${FONT};font-size:16px;line-height:25px;color:#14213a;">
+    <p style="margin:0 0 10px;">Dobrý den,</p>
+    <p style="margin:0;">${esc(intro).replace(/e-mail[a-z]*/g, '<span style="white-space:nowrap;">$&</span>')}</p>
+  </td></tr>
+  ${sections.filter(Boolean).join("\n  ")}
+  <tr><td class="pad" style="padding:30px 40px 34px;font-family:${FONT};font-size:16px;line-height:25px;color:#14213a;">
+    <p style="margin:0 0 18px;"><strong>Chcete něco doplnit nebo změnit?</strong> Stačí odpovědět na tento e-mail.</p>
+    <p style="margin:0;">Miguel Pérez Morales<br><a href="tel:+420720020824" style="color:#154387;">720 020 824</a></p>
+  </td></tr>
+  <tr><td class="pad" style="padding:20px 40px 24px;background:#0b1a36;font-family:${FONT};font-size:13px;line-height:21px;color:#b9c6de;">
+    MPMDESIGN, Klínovecká 998, 363 01 Ostrov<br>IČO 24859931<br>
+    <a href="https://www.mpmdesign.cz" style="color:#f9ab4d;">www.mpmdesign.cz</a> &nbsp; <a href="https://www.instagram.com/mpmdesign.cz" style="color:#f9ab4d;">Instagram</a>
+  </td></tr>
+</table></td></tr></table>
+</body></html>`;
+}
+
+const KEYCHAIN_SHAPES = { rounded: "zaoblený obdélník", rectangle: "rovné rohy", oval: "ovál" };
+
+// Shrnuti objednavky klicenky, samolepek nebo gravirovani pro zakaznika.
+// Vyrobni udaje (spotreba, upozorneni) sem nepatri, ty ma jen majitel.
+function orderCopy({ product, customer, design, pricing, pickup }) {
+  const d = design || {};
+  const kind = product === "samolepky" ? "Samolepky" : product === "gravirovani" ? d.produkt || "Laserové gravírování" : "Klíčenka";
+  const items = product === "samolepky"
+    ? [
+        ["Motiv", d.mode === "image" ? d.imageName || "vlastní obrázek" : d.mode === "instagram" ? `Instagram ${d.instagram || ""}` : d.text],
+        ["Font", d.font],
+        ["Barva motivu", mailColor(d.textColor)],
+        ["Podklad", mailColor(d.bgColor)],
+        ["Tvar", d.shape],
+        ["Rozměr", d.width_cm && d.height_cm ? `${d.width_cm} × ${d.height_cm} cm`.replace(/\./g, ",") : ""],
+        ["Materiál", d.material],
+      ]
+    : product === "gravirovani"
+    ? [
+        ["Horní řádek", d.horniRadek],
+        ["Text", d.text],
+        ["Druhý řádek", d.text2],
+        ["Odkaz v QR kódu", d.odkazQR],
+        ["Font", d.font],
+        ["Hvězdičky", d.hvezdicky],
+        ["Fotka", d.imageName],
+        ["Tvar", d.tvar],
+        ["Rozměr", d.rozmer],
+        ["Materiál", d.material],
+        ["Příslušenství", d.prislusenstvi],
+      ]
+    : [
+        ["Text", d.text],
+        ["Font", str(d.font, 40).replace(/^./, (x) => x.toUpperCase())],
+        ["Barva podkladu", mailColor(d.baseColor, d.baseColorName)],
+        ["Barva textu", mailColor(d.textColor, d.textColorName)],
+        ["Tvar", KEYCHAIN_SHAPES[d.shape] || d.shape],
+        ["Rozměr", d.width_mm ? `šířka ${d.width_mm} mm, tloušťka ${d.thickness_mm} mm`.replace(/\./g, ",") : ""],
+        ["Otvor", d.hasHole === false ? "bez otvoru" : d.holeDiameter_mm ? `${d.holeDiameter_mm} mm`.replace(".", ",") : ""],
+      ];
+  const a = customer.address;
+  const price = [
+    ["Za kus", pricing?.perPiece],
+    ["Doprava", pricing?.shipping],
+    ["Celkem", pricing?.total],
+  ].filter(([, v]) => typeof v === "number").map(([k, v]) => [k, czk(v)]);
+
+  return {
+    from: process.env.ORDER_FROM_EMAIL,
+    to: customer.email,
+    replyTo: process.env.ORDER_TO_EMAIL, // odesílací adresa schránku mít nemusí
+    subject: `Shrnutí vaší objednávky – ${kind} – MPMDESIGN`,
+    html: customerEmail({
+      label: kind,
+      heading: "Děkuji, objednávka dorazila",
+      preheader: `${kind}: shrnutí vaší objednávky`,
+      intro: "Objednávku zkontroluji a ozvu se vám s potvrzením ceny a platebními údaji.",
+      sections: [
+        mailSection("Vaše objednávka", mailTable(mailRows([
+          ...items,
+          ["Počet kusů", customer.qty || 1],
+          ["Doručení", pricing?.shippingName],
+          pickup.customerRow || ["Adresa", a ? `${str(a.street, 120)}, ${str(a.zip, 12)} ${str(a.city, 80)}` : ""],
+          ["Poznámka", str(customer.note, 2000)],
+        ]))),
+        price.length ? mailSection("Cena", mailPrice(price, "Cena je orientační, potvrdím ji e-mailem.")) : "",
+      ],
+    }),
+  };
+}
+
 async function handleInquiry(body, res, pickup) {
   const kind = INQUIRY_PRODUCTS[body.product];
   const c = body.customer || {};
@@ -285,14 +459,22 @@ async function handleInquiry(body, res, pickup) {
       to: email,
       replyTo: process.env.ORDER_TO_EMAIL,
       subject: `Shrnutí vaší poptávky – ${kind.label} – MPMDESIGN`,
-      html: `
-        <p>Dobrý den ${esc(name)},</p>
-        <p>děkuji za poptávku. ${esc(kind.promise)}</p>
-        ${section("Vaše zadání", table(summary))}
-        ${pickup.customerRow ? table([pickup.customerRow]) : ""}
-        ${priceHtml}
-        ${files.length ? `<p style="color:#666;font-size:13px;">Přiložené soubory (${files.length}) jsem obdržel.</p>` : ""}
-        <p>Miguel Pérez Morales, MPMDESIGN</p>`,
+      html: customerEmail({
+        label: kind.label,
+        heading: "Děkuji, poptávka dorazila",
+        preheader: `${kind.label}: shrnutí vašeho zadání`,
+        intro: kind.promise,
+        sections: [
+          mailSection("Vaše zadání", mailTable(mailRows([
+            ...summary,
+            ...(pickup.customerRow ? [pickup.customerRow] : []),
+            ["Přiložené soubory", files.map((f) => f.filename).join(", ")],
+            ["Odkaz na soubory", link],
+            ["Poznámka", str(c.note, 2000)],
+          ]))),
+          priceLines.length ? mailSection("Cena", mailPrice(priceLines, str(body.priceNote, 600))) : "",
+        ],
+      }),
     });
     if (copy?.error) console.error(copy.error);
   } catch (err) {
@@ -481,15 +663,14 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: "Odeslání objednávky selhalo." });
     }
 
-    if (process.env.SEND_CUSTOMER_CONFIRMATION === "true") {
-      await resend.emails.send({
-        from: process.env.ORDER_FROM_EMAIL,
-        to: customer.email,
-        replyTo: process.env.ORDER_TO_EMAIL, // odesílací adresa schránku mít nemusí
-        subject: `Potvrzení objednávky – MPMDESIGN`,
-        html: `<p>Dobrý den ${esc(customer.name)}, děkujeme za objednávku ${esc(label)}.` +
-          ` Ozveme se s potvrzením ceny a platebními údaji.</p>`,
-      });
+    // Shrnuti zakaznikovi - kdyz selze, objednavka uz dorazila.
+    if (process.env.SEND_CUSTOMER_CONFIRMATION !== "false") {
+      try {
+        const copy = await resend.emails.send(orderCopy({ product, customer, design, pricing, pickup }));
+        if (copy?.error) console.error(copy.error);
+      } catch (err) {
+        console.error(err);
+      }
     }
 
     return res.status(200).json({ ok: true });
