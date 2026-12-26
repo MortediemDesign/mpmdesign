@@ -220,12 +220,22 @@ function table(list) {
 const MAIL_IMG = "https://www.mpmdesign.cz/assets/images/email";
 const FONT = "'Space Grotesk','Segoe UI',Arial,Helvetica,sans-serif";
 
-// Barva z konfiguratoru: vzorek a nazev. Cokoli jineho nez #rrggbb se vypise jako text.
-const mailColor = (hex, name) =>
-  /^#[0-9a-f]{6}$/i.test(hex || "") ? { hex, name: name || hex } : name || hex;
+// Barva z konfiguratoru: vzorek a nazev. Vzorek pozna jen podle tridy, ktera vznika
+// tady - objekt poslany v objednavce se do stylu nikdy nedostane, vypise se jako text.
+class Swatch {
+  constructor(hex, name) {
+    this.hex = hex;
+    this.name = name;
+  }
+}
+
+const mailColor = (hex, name) => {
+  const color = String(hex ?? "");
+  return /^#[0-9a-f]{6}$/i.test(color) ? new Swatch(color, name || color) : name || color;
+};
 
 const mailValue = (v) =>
-  v && typeof v === "object" && v.hex
+  v instanceof Swatch
     ? `<span style="display:inline-block;width:16px;height:16px;border:1px solid #b9c3d4;background:${v.hex};vertical-align:-3px;">&nbsp;</span>&nbsp; ${esc(v.name)}`
     : esc(v);
 

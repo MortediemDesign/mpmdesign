@@ -285,3 +285,21 @@ test("SEND_CUSTOMER_CONFIRMATION=false vypne shrnutí zákazníkovi u konfigurá
     delete process.env.SEND_CUSTOMER_CONFIRMATION;
   }
 });
+
+test("podvržená barva nebo text jako objekt nevloží do e-mailu zákazníkovi HTML", async () => {
+  const evil = { hex: '"><a href="https://evil.example">klikni</a>', name: "x" };
+  const designs = [
+    ["samolepky", { mode: "text", text: evil, textColor: evil, bgColor: evil, shape: evil }],
+    ["klicenka", { text: evil, font: evil, baseColor: evil, baseColorName: evil, textColor: "#ffffff", textColorName: evil }],
+    ["gravirovani", { text: evil, material: evil }],
+  ];
+  for (const [product, design] of designs) {
+    sent.length = 0;
+    const email = `podvrh-${product}@example.com`;
+    const res = await call(handler, { body: { product, customer: { name: "Petr", email, note: evil }, design, fileBase64: "c3Rs" } });
+    assert.equal(res.statusCode, 200);
+    const copy = sent.find((m) => m.to === email);
+    assert.ok(copy, product);
+    assert.ok(!copy.html.includes("evil.example"), product);
+  }
+});
