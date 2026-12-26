@@ -6,8 +6,12 @@
 //
 // Nastaveni (Vercel -> Project -> Settings -> Environment Variables):
 //   RESEND_API_KEY   = API klic z resend.com
-//   ORDER_TO_EMAIL   = kam maji objednavky chodit
-//   ORDER_FROM_EMAIL = odesilaci adresa overena v Resend
+//   ORDER_TO_EMAIL   = kam maji objednavky chodit (napr. mpmdesign@outlook.cz)
+//   ORDER_FROM_EMAIL = odesilatel na domene overene v Resend, napr.
+//                      "MPMDESIGN <objednavky@mpmdesign.cz>". Schranka s touto adresou
+//                      NEMUSI existovat: odpovedi zakazniku jdou pres Reply-To na
+//                      ORDER_TO_EMAIL. Z onboarding@resend.dev (testovaci) Resend pusti
+//                      e-mail jen na adresu uctu v Resendu, zakaznikum nic nedojde.
 //   SEND_CUSTOMER_CONFIRMATION = "true" pro potvrzeni zakaznikovi (volitelne)
 //   TURNSTILE_SITE_KEY + TURNSTILE_SECRET_KEY = Cloudflare Turnstile (volitelne).
 //                      Overeni proti robotum se zapne, az kdyz jsou zadane OBA klice;
@@ -481,6 +485,7 @@ export default async function handler(req, res) {
       await resend.emails.send({
         from: process.env.ORDER_FROM_EMAIL,
         to: customer.email,
+        replyTo: process.env.ORDER_TO_EMAIL, // odesílací adresa schránku mít nemusí
         subject: `Potvrzení objednávky – MPMDESIGN`,
         html: `<p>Dobrý den ${esc(customer.name)}, děkujeme za objednávku ${esc(label)}.` +
           ` Ozveme se s potvrzením ceny a platebními údaji.</p>`,

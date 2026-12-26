@@ -195,3 +195,36 @@ test("klíčenka s výdejním místem: místo adresy je v e-mailu výdejní mís
   assert.match(sent[0].html, /Výdejní místo/);
   assert.doesNotMatch(sent[0].html, /osobní převzetí/);
 });
+
+test("odpovědi zákazníků jdou na ORDER_TO_EMAIL, i když odesílací adresa schránku nemá", async () => {
+  process.env.ORDER_TO_EMAIL = "mpmdesign@outlook.cz";
+  process.env.ORDER_FROM_EMAIL = "MPMDESIGN <objednavky@mpmdesign.cz>";
+  process.env.SEND_CUSTOMER_CONFIRMATION = "true";
+  try {
+    // poptávka: majiteli s odpovědí na zákazníka, kopie zákazníkovi s odpovědí na majitele
+    await call(handler, { body: dtf({ email: "zakaznik@example.com" }) });
+    assert.equal(sent[0].to, "mpmdesign@outlook.cz");
+    assert.equal(sent[0].replyTo, "zakaznik@example.com");
+    assert.equal(sent[1].to, "zakaznik@example.com");
+    assert.equal(sent[1].replyTo, "mpmdesign@outlook.cz");
+    // objednávka klíčenky: i potvrzení zákazníkovi má odpověď na majitele
+    sent.length = 0;
+    await call(handler, {
+      body: {
+        product: "klicenka",
+        customer: { name: "Petr", email: "petr2@example.com", qty: 1 },
+        design: { text: "AHOJ" },
+        pricing: { total: 200 },
+        stlBase64: "c3Rs",
+      },
+    });
+    const confirmation = sent.find((m) => m.to === "petr2@example.com");
+    assert.ok(confirmation, "potvrzení zákazníkovi odešlo");
+    assert.equal(confirmation.replyTo, "mpmdesign@outlook.cz");
+    assert.ok(sent.every((m) => m.from === "MPMDESIGN <objednavky@mpmdesign.cz>"));
+  } finally {
+    delete process.env.ORDER_TO_EMAIL;
+    delete process.env.ORDER_FROM_EMAIL;
+    delete process.env.SEND_CUSTOMER_CONFIRMATION;
+  }
+});
