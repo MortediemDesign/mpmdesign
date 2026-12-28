@@ -46,7 +46,7 @@
   var SHIPPING = [
     {
       "id": "osobni",
-      "name": "Osobní převzetí",
+      "name": "Osobní převzetí v Ostrově",
       "price": 0
     },
     {

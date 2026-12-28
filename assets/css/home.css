@@ -828,3 +828,69 @@ html.motion-reduced .service-card, html.no-gsap .service-card {
   .contact-layout { grid-template-columns: 1fr; }
   .contact-form-row { grid-template-columns: 1fr; }
 }
+
+/* ---------- Balíčky (pevné ceny) ---------- */
+
+#balicky {
+  border-top: 1px solid var(--line);
+}
+
+.pkg-teaser-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 1.2rem;
+}
+
+.pkg-teaser {
+  display: flex;
+  flex-direction: column;
+  padding: 1.4rem;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: #fff;
+  text-decoration: none;
+  transition: transform 0.25s ease, border-color 0.25s ease;
+}
+
+.pkg-teaser:hover, .pkg-teaser:focus-visible {
+  transform: translateY(-5px);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.pkg-teaser-featured { border-color: var(--accent); }
+
+.pkg-teaser h3 { margin: 0 0 0.4rem; font-size: 1.25rem; }
+
+.pkg-teaser p {
+  margin: 0 0 1rem;
+  font-size: 0.92rem;
+  color: rgba(255, 255, 255, 0.78);
+  line-height: 1.5;
+}
+
+.pkg-teaser-price {
+  margin-top: auto;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.pkg-teaser-price s {
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.5);
+  margin-left: 0.3rem;
+}
+
+/* ---------- Recenze ---------- */
+
+#recenze {
+  border-top: 1px solid var(--line);
+  background: linear-gradient(120deg, rgba(245, 146, 30, 0.08), rgba(27, 75, 155, 0.14));
+}
+
+.recenze-inner { text-align: center; }
+.recenze-inner .section-lead { margin-left: auto; margin-right: auto; }
+.recenze-inner .eyebrow::before { display: none; }

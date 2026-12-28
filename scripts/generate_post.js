@@ -72,6 +72,7 @@ async function createPost() {
       <nav>
         <ul>
           <li><a href="../index.html">Domů</a></li>
+          <li><a href="../balicky.html">Balíčky</a></li>
           <li><a href="../sluzby.html">Služby</a></li>
           <li><a href="../portfolio.html">Realizace</a></li>
           <li class="nav-dropdown">
@@ -100,6 +101,7 @@ async function createPost() {
     <div class="mobile-nav" id="mobileNav">
       <ul>
           <li><a href="../index.html">Domů</a></li>
+          <li><a href="../balicky.html">Balíčky</a></li>
           <li><a href="../sluzby.html">Služby</a></li>
           <li><a href="../portfolio.html">Realizace</a></li>
           <li class="nav-dropdown">

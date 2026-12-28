@@ -38,9 +38,9 @@ test("výloha 200 × 150 cm, one-way, s laminací a montáží", () => {
   assert.deepEqual([r.od, r.do], [3300, 5400]);
 });
 
-test("malá cedule se dorovná na minimální zakázku 590 Kč", () => {
+test("malá cedule se dorovná na minimální zakázku 490 Kč", () => {
   const r = estimateRange({ typ: "cedule", sirkaCm: 30, vyskaCm: 20, material: "mat", laminace: false, montaz: "jen_folie", grafika: "mam" }, CENIK);
-  assert.deepEqual([r.od, r.do], [590, 590]);
+  assert.deepEqual([r.od, r.do], [490, 490]);
 });
 
 test("odrazivá fólie má laminaci v ceně, one-way ne na stěnu, nesmyslné rozměry", () => {

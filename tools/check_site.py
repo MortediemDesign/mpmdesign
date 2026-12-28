@@ -5,6 +5,7 @@ from pathlib import Path
 
 PAGES = [
     'index.html',
+    'balicky.html',
     'sluzby.html',
     'portfolio.html',
     'blog.html',
@@ -17,7 +18,7 @@ PAGES = [
 # položku a tedy i "active" stav). Blog a e-shop byly zadáním odsunuty
 # mimo hlavní menu (jsou jen v patičce/mobile-nav-secondary), takže na
 # nich žádná položka navigace není aktivní.
-NAV_SELF_LINKED = {'sluzby.html', 'portfolio.html', 'kontakt.html', 'o-nas.html'}
+NAV_SELF_LINKED = {'balicky.html', 'sluzby.html', 'portfolio.html', 'kontakt.html', 'o-nas.html'}
 
 
 def check_files_exist() -> None:
@@ -42,14 +43,14 @@ def check_json() -> None:
 
 
 def check_nav_consistency() -> None:
-    # index.html má od redesignu vlastní kotva-navigaci (Služby/Konfigurátory/
-    # E-book/Reference/Kontakt), viz check_home_nav(). Ostatní stránky sdílí
-    # jednotnou (zredukovanou) navigaci: Domů/Služby/Realizace/Konfigurátory
+    # index.html má od redesignu vlastní kotva-navigaci (Balíčky/Služby/
+    # Konfigurátory/Reference/Kontakt), viz check_home_nav(). Ostatní stránky sdílí
+    # jednotnou (zredukovanou) navigaci: Domů/Balíčky/Služby/Realizace/Konfigurátory
     # (Klíčenky/Samolepky/Laser/DTF/Polepy/CNC)/O nás/Kontakt + CTA "Poptat výrobu". Blog,
     # E-book, E-shop a Tvorba webu jsou odsunuté mimo hlavní menu (jen
     # patička/mobile-nav-secondary) - viz implementation-checklist.md K1.
     expected = [
-        'index.html', 'sluzby.html', 'portfolio.html', 'klicenka.html',
+        'index.html', 'balicky.html', 'sluzby.html', 'portfolio.html', 'klicenka.html',
         'samolepky.html', 'gravirovani.html', 'dtf.html', 'polepy.html', 'cnc.html',
         'o-nas.html', 'kontakt.html',
     ]
@@ -77,7 +78,7 @@ def check_blog_articles() -> None:
     # Statické články v blog/ mají stejnou navigaci jako zbytek webu, jen
     # s prefixem ../ – a všechny jejich relativní odkazy musí existovat.
     expected = [
-        'index.html', 'sluzby.html', 'portfolio.html', 'klicenka.html',
+        'index.html', 'balicky.html', 'sluzby.html', 'portfolio.html', 'klicenka.html',
         'samolepky.html', 'gravirovani.html', 'dtf.html', 'polepy.html', 'cnc.html',
         'o-nas.html', 'kontakt.html',
     ]
@@ -106,13 +107,13 @@ def check_home_nav() -> None:
     if not m:
         raise SystemExit('index.html: missing home-nav')
     hrefs = re.findall(r'href="([^"]+)"', m.group(0))
-    expected = ['#sluzby', '#konfiguratory', 'ebook.html', '#reference', '#kontakt']
+    expected = ['balicky.html', '#sluzby', '#konfiguratory', '#reference', '#kontakt']
     if hrefs != expected:
         raise SystemExit(f'index.html: home-nav mismatch {hrefs} != {expected}')
 
     # Odkazy na zbytek webu nesmí z hlavní stránky úplně zmizet – čekáme je
     # v mobilním menu (mobile-nav-secondary) i v patičce.
-    for required in ('sluzby.html', 'portfolio.html', 'blog.html', 'o-nas.html'):
+    for required in ('sluzby.html', 'portfolio.html', 'blog.html', 'o-nas.html', 'ebook.html'):
         if f'href="{required}"' not in text:
             raise SystemExit(f'index.html: chybí odkaz na {required} (mobile-nav / patička)')
 

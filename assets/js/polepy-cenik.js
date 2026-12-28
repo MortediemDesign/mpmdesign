@@ -17,7 +17,7 @@
   "use strict";
 
   var CENIK = {
-    minOrder: 590, // [RZ] minimální zakázka u objednávek e-mailem/telefonem
+    minOrder: 490, // minimální zakázka s osobní domluvou (stanovil Miguel, 12/2026)
 
     rozsahy: {
       loga: "Loga a texty",
