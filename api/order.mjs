@@ -19,11 +19,15 @@
 //                      web si site key nacte sam (GET /api/order).
 //   PACKETA_API_KEY  = API klic Zasilkovny (volitelne) - server jim overi vybrane
 //                      vydejni misto. Stejny klic jako packetaApiKey v assets/js/config.js.
+//   PACKETA_API_PASSWORD = API heslo Zasilkovny (volitelne, tajne). Kdyz je zadane,
+//                      e-mail majiteli u objednavky na vydejni misto ma tlacitko
+//                      "Vytvorit zasilku" (api/zasilka.mjs zalozi zasilku a vrati stitek).
 //
 // Ochrana proti spamu bez dalsiho nastaveni: objednavky jen ze stranek webu
 // (hlavicka Origin) a limity na IP adresu a e-mail zakaznika.
 
 import { Resend } from "resend";
+import { API_BASE, amount, orderNumber, sealPacket } from "../lib/zasilka.mjs";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -181,7 +185,7 @@ async function checkPoint(point) {
 
 // Spolecne pro obe vetve: vydejni misto z objednavky -> radky do e-mailu.
 async function pickupInfo(customer) {
-  if (!customer || !customer.pickupPoint) return { ownerRow: null, customerRow: null };
+  if (!customer || !customer.pickupPoint) return { ownerRow: null, customerRow: null, point: null };
   const point = cleanPoint(customer.pickupPoint);
   if (!point) return { error: "Výdejní místo se nepodařilo načíst. Vyberte ho prosím znovu." };
   const checked = await checkPoint(point);
@@ -190,7 +194,29 @@ async function pickupInfo(customer) {
   return {
     ownerRow: ["Výdejní místo", `${label} (${pointCode(checked.point)}${checked.verified ? "" : ", neověřeno u Zásilkovny"})`],
     customerRow: ["Výdejní místo Zásilkovny", label],
+    point: checked.point,
+    label,
   };
+}
+
+// Odkaz pro tlacitko "Vytvorit zasilku" v e-mailu majiteli - jen kdyz jde zasilka
+// na vydejni misto a ve Vercelu je API heslo Zasilkovny.
+function packetLink(pickup, { label, name, email, phone, value }) {
+  const password = process.env.PACKETA_API_PASSWORD || "";
+  if (!password || !pickup || !pickup.point) return "";
+  const pt = pickup.point;
+  const token = sealPacket({
+    number: orderNumber(),
+    label: str(label, 80),
+    customer: str(name, 120),
+    email: str(email, 120),
+    phone: str(phone, 40),
+    value: amount(value),
+    point: /^\d+$/.test(pt.id) ? { id: pt.id } : { carrierId: pt.carrierId, carrierPickupPointId: pt.carrierPickupPointId },
+    pointLabel: pickup.label,
+    pointCode: pointCode(pt),
+  }, password);
+  return `${API_BASE}/api/zasilka?t=${token}`;
 }
 
 function pairs(list, maxItems) {
@@ -344,7 +370,7 @@ const mailBox = (title, text) =>
 
 // what = "Nová poptávka" / "Nová objednávka", facts = dlazdice nahore,
 // boxes = zvyraznene poznamky, sections = zbytek pod sebou.
-function ownerEmail({ what, label, name, email, phone, createdAt, facts, boxes, sections, preheader }) {
+function ownerEmail({ what, label, name, email, phone, createdAt, facts, boxes, sections, preheader, packet }) {
   const tel = str(phone, 40).replace(/[^\d+]/g, "");
   // Useknuty emoji by encodeURIComponent shodil a s nim celou objednavku.
   const enc = (v) => encodeURIComponent(String(v).replace(/[\ud800-\udfff]/g, ""));
@@ -360,6 +386,9 @@ function ownerEmail({ what, label, name, email, phone, createdAt, facts, boxes, 
     ${mailButton(mailto, "Odpovědět zákazníkovi", true)}
     ${tel ? mailButton(`tel:${tel}`, `Zavolat ${str(phone, 40)}`) : ""}
   </tr></table></td></tr>
+  ${packet ? `<tr><td class="pad" style="padding:12px 40px 0;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" class="btns"><tr>
+    ${mailButton(packet, "Vytvořit zásilku a štítek")}
+  </tr></table>${mailNote("Až bude zboží hotové a zaplacené: doplníte hmotnost a stáhnete štítek. Odkaz nikomu nepřeposílejte.")}</td></tr>` : ""}
   ${boxes.filter(([, v]) => v).map(([k, v]) => mailBox(k, v)).join("\n  ")}
   ${sections.filter(Boolean).join("\n  ")}
   <tr><td style="padding:0 0 34px;font-size:0;line-height:0;">&nbsp;</td></tr>` });
@@ -506,6 +535,10 @@ async function handleInquiry(body, res, pickup) {
       phone: str(c.phone, 40),
       createdAt: body.createdAt,
       preheader: oneLine([qty && `${qty} ks`, total ? total[1] : "k nacenění", pick("Požadovaný termín", "Termín") && `termín ${pick("Požadovaný termín", "Termín")}`], 200),
+      packet: packetLink(pickup, {
+        label: kind.label, name, email, phone: str(c.phone, 40),
+        value: Math.max(0, amount(total && total[1]) - amount((priceLines.find(([k]) => /^Doprava/.test(k)) || [])[1])),
+      }),
       facts: [
         ["Počet kusů", qty],
         [total ? total[0] : "Cena", total ? total[1] : "k nacenění"],
@@ -668,6 +701,10 @@ export default async function handler(req, res) {
       phone: str(customer.phone, 40),
       createdAt,
       preheader: oneLine([motif, `${qty} ks`, total], 200),
+      packet: packetLink(pickup, {
+        label: kind, name: customer.name, email: customer.email, phone: str(customer.phone, 40),
+        value: Math.max(0, (pricing?.total || 0) - (pricing?.shipping || 0)),
+      }),
       facts: [
         ["Počet kusů", qty],
         ["Celkem", total],
