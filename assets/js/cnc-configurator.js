@@ -1,13 +1,13 @@
 /*!
  * MPMDESIGN – poptávka CNC frézování (cnc.html). Bez ceny: nabídku posílá Miguel.
- * Pracovní plocha stroje (Snapmaker Artisan): 400 × 400 mm.
+ * Pracovní plocha pro zakázky: 360 × 360 mm (stanovil Miguel, 12/2026).
  * Přílohy: upload-helpers.js, odeslání: order-client.js (stejná cesta jako ostatní konfigurátory).
  */
 (function () {
   "use strict";
 
   var U = window.MPMUpload;
-  var PLOCHA_MM = 400;
+  var PLOCHA_MM = 360;
   var MAX_FILES = 8;
   var ALLOWED_EXT = ["dxf", "dwg", "step", "stp", "pdf", "svg", "stl", "jpg", "jpeg", "png"];
 
@@ -42,7 +42,7 @@
     if (!(i.tloustka > 0) || i.tloustka > 1000) return "Zadejte tloušťku materiálu v mm.";
     if (!(i.delka > 0 && i.sirka > 0)) return "Zadejte délku a šířku dílu v mm.";
     if (i.delka > PLOCHA_MM || i.sirka > PLOCHA_MM) {
-      return "Díl je větší než pracovní plocha stroje 40 × 40 cm. Napište mi prosím, jestli jde rozdělit na menší části.";
+      return "Díl je větší než pracovní plocha stroje 36 × 36 cm. Napište mi prosím, jestli jde rozdělit na menší části.";
     }
     if (!(Number.isInteger(i.kusy) && i.kusy >= 1 && i.kusy <= 10000)) return "Počet kusů zadejte jako celé číslo od 1 do 10 000.";
     return "";
@@ -69,7 +69,7 @@
       parts.push('<line x1="' + g + '" y1="0" x2="' + g + '" y2="' + P + '" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>');
       parts.push('<line x1="0" y1="' + g + '" x2="' + P + '" y2="' + g + '" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>');
     }
-    parts.push('<text x="' + P + '" y="-10" text-anchor="end" font-size="16" fill="rgba(255,255,255,0.55)">pracovní plocha 400 × 400 mm</text>');
+    parts.push('<text x="' + P + '" y="-10" text-anchor="end" font-size="16" fill="rgba(255,255,255,0.55)">pracovní plocha 360 × 360 mm</text>');
     if (i.delka > 0 && i.sirka > 0) {
       var w = Math.min(i.delka, P * 1.1), h = Math.min(i.sirka, P * 1.1);
       var over = i.delka > P || i.sirka > P;
@@ -81,7 +81,7 @@
     var label = err ? "" : fmt(i.kusy) + " ks, tloušťka " + fmt(i.tloustka) + " mm";
     parts.push('<text x="0" y="' + (P + 28) + '" font-size="18" fill="rgba(255,255,255,0.75)">' + label + "</text>");
     $("preview").innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-120 -35 ' + (P + 240) + " " + (P + 80) +
-      '" role="img" aria-label="Díl ' + fmt(i.delka) + " × " + fmt(i.sirka) + ' mm na pracovní ploše 400 × 400 mm">' + parts.join("") + "</svg>";
+      '" role="img" aria-label="Díl ' + fmt(i.delka) + " × " + fmt(i.sirka) + ' mm na pracovní ploše 360 × 360 mm">' + parts.join("") + "</svg>";
   }
 
   /* ---------- termín ---------- */

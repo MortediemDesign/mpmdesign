@@ -96,7 +96,7 @@
     window.MPMPublicPricing.SHIPPING
       .filter(function (s) { return SHIP_IDS.indexOf(s.id) !== -1; })
       .forEach(function (s) {
-        var name = s.id === "osobni" ? "Osobní odběr v Ostrově" : s.name;
+        var name = s.name;
         $("ship-select").appendChild(option(s.id, name + (s.price ? " – " + czk(s.price) : "")));
       });
     var today = new Date();
