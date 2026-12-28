@@ -20,9 +20,12 @@ async function loadHandler() {
   fs.writeFileSync(path.join(stub, "package.json"), JSON.stringify({ name: "resend", type: "module", main: "index.js" }));
   fs.writeFileSync(path.join(stub, "index.js"),
     "export class Resend { constructor() { this.emails = { send: async (m) => { globalThis.__mpmSent.push(m); return { data: { id: 'x' } }; } }; } }\n");
-  fs.copyFileSync(path.join(__dirname, "..", "api", "order.mjs"), path.join(dir, "order.mjs"));
+  fs.mkdirSync(path.join(dir, "api"));
+  fs.mkdirSync(path.join(dir, "lib"));
+  fs.copyFileSync(path.join(__dirname, "..", "api", "order.mjs"), path.join(dir, "api", "order.mjs"));
+  fs.copyFileSync(path.join(__dirname, "..", "lib", "zasilka.mjs"), path.join(dir, "lib", "zasilka.mjs"));
   globalThis.__mpmSent = sent;
-  return (await import(pathToFileURL(path.join(dir, "order.mjs")).href)).default;
+  return (await import(pathToFileURL(path.join(dir, "api", "order.mjs")).href)).default;
 }
 
 globalThis.fetch = async (url, opts = {}) => {
