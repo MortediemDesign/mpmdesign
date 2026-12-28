@@ -28,5 +28,5 @@ window.MPM_CONFIG = {
   orderEndpoint: "https://mpmdesign.vercel.app/api/order",
   web3formsKey: "",
   orderEmail: "mpmdesign@outlook.cz",
-  packetaApiKey: ""
+  packetaApiKey: "2dccca98858cab13"
 };
