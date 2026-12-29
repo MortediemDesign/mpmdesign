@@ -17,6 +17,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="assets/css/styles.css">
 <script src="assets/js/nav.js" defer></script>
+<script src="assets/js/analytics.js" defer></script>
 </head>
 <body>
   <header>
@@ -88,7 +89,7 @@
 
   <main class="container doc-page">
     <h1>Ochrana osobních údajů</h1>
-    <p class="doc-meta">Účinné od 12. 12. 2026</p>
+    <p class="doc-meta">Účinné od 29. 12. 2026</p>
 
     <p>Tento dokument popisuje, jaké osobní údaje o vás zpracovávám, proč a jak
       dlouho, a jaká máte práva. Zpracování se řídí nařízením (EU) 2016/679 (GDPR).</p>
@@ -140,6 +141,12 @@
         <td>Oprávněný zájem (čl. 6 odst. 1 písm. f GDPR)</td>
         <td>4 roky</td>
       </tr>
+      <tr>
+        <td>Údaje o návštěvě webu: navštívené stránky, odkud jste přišli, typ zařízení a prohlížeče, jazyk, přibližné místo (země, kraj, město), kroky v konfigurátoru a kliknutí na kontakty</td>
+        <td>Měření návštěvnosti, abych věděl, co na webu funguje a co opravit</td>
+        <td>Oprávněný zájem (čl. 6 odst. 1 písm. f GDPR)</td>
+        <td>6 měsíců v přehledu služby Umami</td>
+      </tr>
     </table></div>
 
     <div class="doc-note">
@@ -150,7 +157,8 @@
 
     <h2>3. Odkud údaje mám</h2>
     <p>Výhradně od vás – z objednávkového formuláře v konfigurátoru, z kontaktního
-      formuláře, z e-mailu nebo z telefonického kontaktu. Nikde je nekupuji ani nesbírám z jiných zdrojů.</p>
+      formuláře, z e-mailu nebo z telefonického kontaktu. Údaje o návštěvě webu posílá
+      váš prohlížeč (viz bod 6). Nikde je nekupuji ani nesbírám z jiných zdrojů.</p>
 
     <h2>4. Komu se údaje dostanou</h2>
     <p>Údaje nepředávám nikomu k jejich vlastním účelům. Podílejí se na nich
@@ -163,12 +171,13 @@
       <tr><td>GitHub, Inc.</td><td>Hosting webových stránek</td><td>USA</td></tr>
       <tr><td>Zásilkovna s.r.o. / Česká pošta, s.p.</td><td>Doručení zásilky; u Zásilkovny i mapa pro výběr výdejního místa</td><td>ČR</td></tr>
       <tr><td>Cloudflare, Inc.</td><td>Ověření, že objednávku neposílá robot (Cloudflare Turnstile), pokud je zapnuté</td><td>USA</td></tr>
+      <tr><td>Umami Software, Inc. (Umami Cloud)</td><td>Měření návštěvnosti webu bez cookies</td><td>USA; statistiky uložené v EU</td></tr>
       <tr><td>Účetní</td><td>Zpracování účetnictví</td><td>ČR</td></tr>
     </table></div>
     <p>Údaje mohu předat také orgánům veřejné moci, pokud mi to ukládá zákon.</p>
 
     <h3>Předání mimo Evropskou unii</h3>
-    <p>Vercel, Resend, GitHub i Cloudflare sídlí ve Spojených státech, FormSubmit může data
+    <p>Vercel, Resend, GitHub, Cloudflare i Umami sídlí ve Spojených státech, FormSubmit může data
       zpracovávat rovněž mimo EU. Předání je ošetřeno
       standardními smluvními doložkami schválenými Evropskou komisí podle
       čl. 46 GDPR, případně rozhodnutím o odpovídající ochraně (rámec EU–USA
@@ -190,8 +199,20 @@
       170 00 Praha 7, <a href="https://www.uoou.gov.cz" target="_blank" rel="noopener noreferrer">uoou.gov.cz</a>.</p>
 
     <h2>6. Cookies a měření návštěvnosti</h2>
-    <p>Tento web nepoužívá analytické ani reklamní cookies, neměří návštěvnost
-      a nemá vložené sledovací skripty. Souhlas s cookies proto nepotřebuje.</p>
+    <p>Tento web nepoužívá analytické ani reklamní cookies.</p>
+    <p>Návštěvnost měřím službou Umami, která cookies neukládá. Vidím v ní, které stránky
+      lidé otevírají, odkud přišli, jaké mají zařízení a z jakého jsou přibližně místa,
+      kam se dostali v konfigurátoru a jestli klikli na telefon, e-mail nebo sociální sítě.
+      Jméno, kontakt, text ani obsah vašeho návrhu do měření neposílám.</p>
+    <p>Aby služba poznala, že více zobrazení patří k jedné návštěvě, vytvoří z IP adresy
+      a údajů o prohlížeči kód, který se každý den mění. IP adresa se do statistik
+      neukládá; Umami a jeho dodavatelé ji mohou vést v provozních a bezpečnostních
+      záznamech. Údaje nepoužívám k reklamě ani je nespojuji s objednávkami.</p>
+    <p>Proti měření můžete vznést námitku nebo si ho rovnou
+      <a href="ochrana-osobnich-udaju.html?nemerit=1">vypnout v tomto prohlížeči</a>.
+      Volba se uloží jen u vás v prohlížeči a platí, dokud nesmažete jeho data;
+      <a href="ochrana-osobnich-udaju.html?nemerit=0">zapnout zpět</a> ji můžete kdykoli.
+      Měření se nespustí ani tehdy, když váš prohlížeč posílá signál Do Not Track.</p>
     <p>Když si u objednávky vybíráte výdejní místo Zásilkovny, otevře se mapa,
       kterou provozuje Zásilkovna (widget.packeta.com). V ní platí zásady
       a nastavení cookies Zásilkovny; mapa si například pamatuje naposledy

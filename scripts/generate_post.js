@@ -55,6 +55,7 @@ async function createPost() {
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="stylesheet" href="../assets/css/styles.css">
 <script src="../assets/js/nav.js" defer></script>
+<script src="../assets/js/analytics.js" defer></script>
 <script src="../assets/js/reveal.js" defer></script>
   <style>
     .post-content { max-width: 800px; margin: 2rem auto; line-height: 1.6; }
