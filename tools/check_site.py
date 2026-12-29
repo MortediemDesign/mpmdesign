@@ -129,6 +129,16 @@ def check_no_internal_links() -> None:
             raise SystemExit(f'{page}: načítá nákladový model pricing.js')
 
 
+def check_analytics() -> None:
+    # Měření musí být na každé veřejné stránce (i na nových a na článcích),
+    # ale ne na interní kalkulačce.
+    for page in sorted(Path('.').glob('*.html')) + sorted(Path('blog').glob('*.html')):
+        count = page.read_text(encoding='utf-8').count('assets/js/analytics.js')
+        expected = 0 if page.name == 'kalkulacka.html' else 1
+        if count != expected:
+            raise SystemExit(f'{page}: analytics.js je na stránce {count}x, má být {expected}x')
+
+
 if __name__ == '__main__':
     check_files_exist()
     check_json()
@@ -136,4 +146,5 @@ if __name__ == '__main__':
     check_blog_articles()
     check_home_nav()
     check_no_internal_links()
+    check_analytics()
     print('Site checks passed.')

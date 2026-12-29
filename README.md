@@ -52,3 +52,23 @@ na mobilu.
 - **Hero animace ze snímků z Blenderu** (volitelné) – viz
   `assets/hero-frames/README.md`. Dokud tam snímky nejsou, běží
   výchozí SVG verze (fréza kreslí skutečné logo).
+
+## Měření návštěvnosti (Umami)
+
+Měří se přes Umami Cloud bez cookies, kód je v `assets/js/analytics.js`.
+
+1. Založte účet na cloud.umami.is, plán **Hobby** (zdarma) a při registraci
+   zvolte region **EU** (později nejde změnit; zásady ochrany osobních údajů
+   uvádějí uložení v EU).
+2. Přidejte web `www.mpmdesign.cz` a jeho **Website ID** vložte do `WEBSITE_ID`
+   v `assets/js/analytics.js`. Dokud je prázdné, nic se neměří.
+3. Vlastní návštěvy vypnete otevřením `https://www.mpmdesign.cz/?nemerit=1`
+   na každém svém zařízení.
+
+Události: `Konfigurátor: začátek / kontakt / odesláno / chyba odeslání`
+(s vlastností `produkt`), `Poptávka: odesláno`, `Klik: telefon / e-mail /
+Instagram / Facebook / objednat e-book`. Při změně měření upravte i bod 6
+v `ochrana-osobnich-udaju.html`.
+
+Odkazy z Instagramu, letáků a QR kódů označujte, např.
+`https://www.mpmdesign.cz/?utm_source=instagram&utm_medium=bio`.
