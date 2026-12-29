@@ -15,7 +15,7 @@
 (function (root, doc) {
   "use strict";
 
-  var WEBSITE_ID = "";
+  var WEBSITE_ID = "50e7a16a-5260-41fd-af3c-483747d9ddb7";
 
   var DOMAINS = ["www.mpmdesign.cz", "mpmdesign.cz"];
   var SCRIPT_URL = "https://cloud.umami.is/script.js";
