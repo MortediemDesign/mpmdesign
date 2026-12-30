@@ -749,3 +749,54 @@ footer {
   text-align: center;
 }
 .turnstile-box p { margin: 0 0 0.8rem; font-size: 0.95rem; }
+
+/* Lightbox: popisek zakázky, šipky mezi fotkami (assets/js/lightbox.js) */
+.lightbox { flex-direction: column; padding: 3.5rem 1rem 1rem; box-sizing: border-box; }
+.lightbox-content { max-height: calc(100vh - 11rem); max-width: 100%; }
+.lightbox-caption {
+  max-width: 720px;
+  margin-top: 0.9rem;
+  text-align: center;
+  color: #fff;
+  line-height: 1.5;
+}
+.lightbox-caption strong { display: block; font-size: 1.05rem; }
+.lightbox-caption span { display: block; font-size: 0.92rem; color: rgba(255, 255, 255, 0.8); }
+.lightbox-caption em { display: block; margin-top: 0.3rem; font-style: normal; font-size: 0.82rem; color: rgba(255, 255, 255, 0.6); }
+.lightbox-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3rem;
+  height: 3rem;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.lightbox-nav:hover, .lightbox-nav:focus-visible { background: var(--accent); }
+.lightbox-prev { left: 1rem; }
+.lightbox-next { right: 1rem; }
+.lightbox-close { top: 10px; right: 20px; }
+@media (max-width: 600px) {
+  .lightbox { padding-bottom: 4.5rem; }
+  .lightbox-nav { top: auto; bottom: 1rem; transform: none; }
+}
+
+/* Portfolio: počet fotek reference v rohu dlaždice */
+#portfolioGrid figure { position: relative; }
+#portfolioGrid figure:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.photo-count {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  z-index: 1;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(5, 7, 12, 0.75);
+  font-size: 0.78rem;
+  font-weight: 600;
+}

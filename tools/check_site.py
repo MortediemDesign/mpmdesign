@@ -33,7 +33,7 @@ def check_files_exist() -> None:
         for src in re.findall(r'src="([^"]+)"', text):
             if src.startswith('http'):
                 continue
-            if not Path(src).exists():
+            if not Path(src.split('?')[0]).exists():
                 raise SystemExit(f'{page}: missing src target {src}')
 
 
