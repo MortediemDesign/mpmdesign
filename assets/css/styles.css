@@ -810,3 +810,75 @@ footer {
   background: none;
   border-radius: 0;
 }
+
+/* ---------- Karty služeb (sluzby.html) a konfigurátorů (index.html): ikona, nadpis, text, odkaz dole ---------- */
+.config-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 1.1rem;
+  border-radius: 14px;
+  color: var(--accent);
+  background: rgba(245, 146, 30, 0.10);
+  border: 1px solid rgba(245, 146, 30, 0.35);
+  box-shadow: 0 0 18px rgba(245, 146, 30, 0.12);
+}
+
+.config-cta {
+  margin-top: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 700;
+  color: var(--accent);
+  font-size: 0.92rem;
+}
+
+.config-cta svg {
+  transition: transform 0.25s ease;
+}
+
+.config-card:hover .config-cta svg {
+  transform: translateX(4px);
+}
+
+.svc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1.4rem;
+}
+
+.svc-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 1.5rem;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(160deg, rgba(27, 75, 155, 0.30), rgba(10, 14, 24, 0.55) 70%);
+  color: #fff;
+  text-decoration: none;
+  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.svc-card:hover, .svc-card:focus-visible {
+  color: #fff;
+  transform: translateY(-5px);
+  border-color: var(--accent);
+  box-shadow: 0 10px 30px rgba(245, 146, 30, 0.12);
+}
+
+.svc-card:hover .config-cta svg { transform: translateX(4px); }
+
+.svc-card h2 {
+  margin: 0 0 0.45rem;
+  font-size: 1.2rem;
+}
+
+.svc-card p {
+  margin: 0 0 1.1rem;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.78);
+}

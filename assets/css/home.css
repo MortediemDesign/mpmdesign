@@ -627,19 +627,6 @@ html.motion-reduced .service-card, html.no-gsap .service-card {
   padding: 1.5rem;
 }
 
-.config-icon {
-  display: grid;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  margin-bottom: 1.1rem;
-  border-radius: 14px;
-  color: var(--accent);
-  background: rgba(245, 146, 30, 0.10);
-  border: 1px solid rgba(245, 146, 30, 0.35);
-  box-shadow: 0 0 18px rgba(245, 146, 30, 0.12);
-}
-
 .config-card-body h3 {
   margin: 0 0 0.45rem;
   font-size: 1.2rem;
@@ -651,24 +638,6 @@ html.motion-reduced .service-card, html.no-gsap .service-card {
   line-height: 1.55;
   color: rgba(255, 255, 255, 0.78);
   max-width: 38ch;
-}
-
-.config-cta {
-  margin-top: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-weight: 700;
-  color: var(--accent);
-  font-size: 0.92rem;
-}
-
-.config-cta svg {
-  transition: transform 0.25s ease;
-}
-
-.config-card:hover .config-cta svg {
-  transform: translateX(4px);
 }
 
 /* ---------- Reference: masonry galerie ---------- */

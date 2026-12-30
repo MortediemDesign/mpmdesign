@@ -53,7 +53,7 @@ async function createPost() {
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="../favicon.ico" sizes="any">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
-  <link rel="stylesheet" href="../assets/css/styles.css?v=20261230b">
+  <link rel="stylesheet" href="../assets/css/styles.css?v=20261230c">
 <script src="../assets/js/nav.js" defer></script>
 <script src="../assets/js/analytics.js" defer></script>
 <script src="../assets/js/reveal.js" defer></script>
