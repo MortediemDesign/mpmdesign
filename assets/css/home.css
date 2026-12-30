@@ -895,3 +895,13 @@ html.motion-reduced .service-card, html.no-gsap .service-card {
 .recenze-inner { text-align: center; }
 .recenze-inner .section-lead { margin-left: auto; margin-right: auto; }
 .recenze-inner .eyebrow::before { display: none; }
+
+/* Logo v hlavičce úvodní stránky: neonová varianta (viz styles.css) */
+body.home-page .brand img.brand-logo {
+  width: auto;
+  height: 56px;
+  padding: 0;
+  margin: -6px 0 -6px -11px;
+  background: none;
+  border-radius: 0;
+}
