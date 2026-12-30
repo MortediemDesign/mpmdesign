@@ -698,6 +698,7 @@ html.motion-reduced .service-card, html.no-gsap .service-card {
 
 .reference-grid img {
   width: 100%;
+  height: auto; /* atribut height u náhledů jen rezervuje místo, výška se řídí šířkou */
   display: block;
   transition: transform 0.4s ease;
 }
