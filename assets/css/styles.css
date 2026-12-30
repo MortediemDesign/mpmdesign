@@ -800,3 +800,13 @@ footer {
   font-size: 0.78rem;
   font-weight: 600;
 }
+
+/* Logo v hlavičce: neonová varianta loga přímo na tmavém pozadí (logo-neon.svg) */
+.brand img.brand-logo {
+  width: auto;
+  height: 60px;
+  padding: 0;
+  margin: -6px 0 -6px -12px; /* SVG má okraj pro záři, logo tak sedí v řadě s obsahem */
+  background: none;
+  border-radius: 0;
+}
