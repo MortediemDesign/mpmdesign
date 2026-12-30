@@ -2,28 +2,34 @@
    MPMDESIGN – sekce Reference: masonry galerie + lightbox.
 
    Fotky se berou z portfolia (assets/images/portfolio/manifest.json,
-   generuje scripts/update_portfolio.js), takže stačí nahrát fotku do
-   portfolia a objeví se i tady. Na úvodní stránce je výběr REFERENCE_COUNT
-   fotek, střídavě z jednotlivých kategorií, ať je vidět víc druhů práce.
-   Popisek = titulek z manifestu + název kategorie. Titulky u nových fotek
-   generuje skript z názvu souboru, upravit je jde přímo v manifest.json.
+   seznam udržuje scripts/update_portfolio.js). Na úvodní stránce jsou
+   fotky označené "featured": true v pořadí podle "order" (pak podle kategorií);
+   když žádná označená není, vybere se REFERENCE_COUNT fotek střídavě
+   z kategorií. Dlaždice ukazuje náhled (pole "thumb"), po kliknutí se
+   otevřou všechny fotky dané reference (stejné "project").
    ============================================================ */
 (function () {
   'use strict';
 
   var MANIFEST = 'assets/images/portfolio/manifest.json';
   var BASE = 'assets/images/portfolio/';
+  var THUMBS = 'assets/images/portfolio-nahled/';
   var REFERENCE_COUNT = 9;
+  var ORDER = ['polepy', 'samolepky', 'laser', '3d-tisk', 'cnc', 'grafika'];
   var CATEGORY_NAMES = {
-    'cnc': 'CNC obrábění',
-    '3d-tisk': '3D tisk',
+    'polepy': 'Polepy a reklama',
+    'samolepky': 'Samolepky',
     'laser': 'Laserové gravírování',
-    'polepy': 'Polepy',
+    '3d-tisk': '3D tisk',
+    'cnc': 'CNC obrábění',
     'grafika': 'Grafické práce'
   };
 
   var grid = document.getElementById('referenceGrid');
   if (!grid) return;
+
+  var all = [];
+  var shown = [];
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
@@ -31,15 +37,21 @@
     });
   }
 
+  function rank(cat) {
+    var i = ORDER.indexOf(cat);
+    return i === -1 ? ORDER.length : i;
+  }
+
   // Kategorie se střídají (1. z každé, pak 2. z každé…), pořadí uvnitř
   // kategorie zůstává podle manifestu.
-  function pick(items, count) {
+  function roundRobin(items, count) {
     var groups = {}, order = [];
     items.forEach(function (item) {
       var cat = item.category || 'ostatni';
       if (!groups[cat]) { groups[cat] = []; order.push(cat); }
       groups[cat].push(item);
     });
+    order.sort(function (a, b) { return rank(a) - rank(b); });
     var out = [];
     for (var round = 0; out.length < count; round++) {
       var added = false;
@@ -51,13 +63,39 @@
     return out;
   }
 
+  function pick(items) {
+    var featured = items
+      .map(function (item, i) { return { item: item, i: i }; })
+      .filter(function (x) { return x.item.featured; })
+      .sort(function (a, b) {
+        var oa = typeof a.item.order === 'number' ? a.item.order : Infinity;
+        var ob = typeof b.item.order === 'number' ? b.item.order : Infinity;
+        return (oa - ob || 0) || rank(a.item.category) - rank(b.item.category) || a.i - b.i;
+      })
+      .map(function (x) { return x.item; });
+    return featured.length ? featured.slice(0, REFERENCE_COUNT) : roundRobin(items, REFERENCE_COUNT);
+  }
+
+  function photo(item) {
+    return {
+      src: encodeURI(BASE + item.file),
+      alt: item.alt,
+      title: item.title || CATEGORY_NAMES[item.category] || 'Realizace',
+      service: item.service,
+      description: item.description
+    };
+  }
+
   function render(items) {
-    grid.innerHTML = items.map(function (item) {
-      var label = CATEGORY_NAMES[item.category] || 'Realizace';
+    shown = items;
+    grid.innerHTML = items.map(function (item, i) {
+      var label = item.service || CATEGORY_NAMES[item.category] || 'Realizace';
       var title = item.title || label;
+      var src = item.thumb ? THUMBS + item.thumb : BASE + item.file;
       return (
-        '<figure>' +
-          '<img src="' + esc(encodeURI(BASE + item.file)) + '" alt="' + esc(item.alt || title) + '" loading="lazy" decoding="async">' +
+        '<figure data-i="' + i + '" tabindex="0" role="button" aria-label="' + esc(title) + ' – zobrazit fotky">' +
+          '<img src="' + esc(encodeURI(src)) + '" alt="' + esc(item.alt || title) + '" loading="lazy" decoding="async"' +
+            (item.thumb ? ' width="800" height="600"' : '') + '>' +
           '<figcaption class="reference-caption"><strong>' + esc(title) + '</strong><span>' + esc(label) + '</span></figcaption>' +
         '</figure>'
       );
@@ -69,40 +107,33 @@
     });
   }
 
+  function open(el) {
+    var fig = el.closest('figure[data-i]');
+    var item = fig && shown[Number(fig.getAttribute('data-i'))];
+    if (!item || !window.MPMLightbox) return;
+    var photos = item.project
+      ? all.filter(function (x) { return x.project === item.project; })
+      : [item];
+    window.MPMLightbox.open(photos.map(photo), Math.max(0, photos.indexOf(item)));
+  }
+
+  grid.addEventListener('click', function (e) { open(e.target); });
+  grid.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e.target); }
+  });
+
   fetch(MANIFEST)
     .then(function (r) {
       if (!r.ok) throw new Error('manifest ' + r.status);
       return r.json();
     })
     .then(function (items) {
-      if (Array.isArray(items) && items.length) render(pick(items, REFERENCE_COUNT));
+      if (!Array.isArray(items) || !items.length) return;
+      all = items;
+      render(pick(items));
     })
     .catch(function (err) {
       // Bez manifestu zůstane jen tlačítko na celé portfolio.
       console.warn('Reference: ' + err.message);
     });
-
-  // Lightbox (stejné styly .lightbox jako na portfolio.html, jiná instance).
-  var lightbox = document.getElementById('lightbox');
-  var lightboxImg = document.getElementById('lightbox-img');
-  if (!lightbox || !lightboxImg) return;
-
-  grid.addEventListener('click', function (e) {
-    var figure = e.target.closest('figure');
-    var img = figure && figure.querySelector('img');
-    if (!img) return;
-    lightbox.style.display = 'flex';
-    lightboxImg.src = img.src;
-    lightboxImg.alt = img.alt;
-  });
-
-  lightbox.addEventListener('click', function (e) {
-    if (e.target === lightbox || e.target.classList.contains('lightbox-close')) {
-      lightbox.style.display = 'none';
-    }
-  });
-
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { lightbox.style.display = 'none'; }
-  });
 })();
